@@ -122,7 +122,10 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   });
 
   // Fetch private messages for selected contact
-  const privateMessagesQuery = useQuery({
+  const {
+    data: privateMessages = [],
+    refetch: refetchPrivateMessages
+  } = useQuery({
     queryKey: ['privateMessages', userId, selectedContact?.contactWeyId],
     queryFn: async () => {
       if (!selectedContact?.contactWeyId) return [];
@@ -135,9 +138,6 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     enabled: !!selectedContact?.contactWeyId,
     refetchInterval: 3000,
   });
-
-  const privateMessages = privateMessagesQuery.data || [];
-  const refetchPrivateMessages = privateMessagesQuery.refetch;
 
   // Fetch global messages
   const { data: globalMessages = [], refetch: refetchGlobalMessages } = useQuery<GlobalMessage[]>({
