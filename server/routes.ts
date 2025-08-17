@@ -17,7 +17,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/register", async (req, res) => {
     try {
       const data = registerSchema.parse(req.body);
-      
+
       // Check if private key already exists
       const existingUser = await storage.getUserByPrivateKey(data.privateKey);
       if (existingUser) {
@@ -40,7 +40,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { privateKey } = loginSchema.parse(req.body);
-      
+
       const user = await storage.getUserByPrivateKey(privateKey);
       if (!user) {
         return res.status(401).json({ message: "Private key tidak valid" });
@@ -63,7 +63,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
-      
+
       const transactions = await storage.getUserTransactions(userId, limit);
       res.json(transactions);
     } catch (error) {
@@ -75,7 +75,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const data = insertTransactionSchema.parse(req.body);
-      
+
       const transaction = await storage.createTransaction({ ...data, userId });
       res.json({ message: "Transaksi berhasil ditambahkan", transaction });
     } catch (error) {
@@ -89,7 +89,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/transactions/:userId/:transactionId", async (req, res) => {
     try {
       const { userId, transactionId } = req.params;
-      
+
       await storage.deleteTransaction(transactionId, userId);
       res.json({ message: "Transaksi berhasil dihapus" });
     } catch (error) {
@@ -122,7 +122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         return res.status(400).json({ message: "startDate dan endDate diperlukan" });
       }
@@ -142,7 +142,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const weekCount = req.query.weeks ? parseInt(req.query.weeks as string) : 4;
-      
+
       const weeklyStats = await storage.getWeeklyStats(userId, weekCount);
       res.json(weeklyStats);
     } catch (error) {
@@ -154,12 +154,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/analytics/averages/:userId', async (req, res) => {
     try {
       const { userId } = req.params;
-      
+
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      
+
       const transactions = await storage.getTransactionsByDateRange(userId, thirtyDaysAgo, new Date());
-      
+
       // Calculate averages by category and type
       const categoryData = transactions.reduce((acc: Record<string, { total: number; count: number; type: string; category: string }>, transaction: any) => {
         const key = `${transaction.type}_${transaction.category}`;
@@ -170,7 +170,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         acc[key].count += 1;
         return acc;
       }, {});
-      
+
       // Calculate averages
       const averages = Object.values(categoryData).map((data: any) => ({
         type: data.type,
@@ -178,7 +178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         averageAmount: Math.round(data.total / data.count),
         transactionCount: data.count
       }));
-      
+
       res.json(averages);
     } catch (error) {
       console.error('Error fetching category averages:', error);
@@ -210,11 +210,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/chat/friend-request/:userId", async (req, res) => {
+  app.post("/api/chat/contacts/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
       const { toWeyId, message } = req.body;
-      
+
+      if (!toWeyId || !userId) {
+        return res.status(400).json({ message: "Data tidak lengkap" });
+      }
+
       // Check if contact exists
       const contactUser = await storage.getUserByWeyId(toWeyId);
       if (!contactUser) {
@@ -224,6 +228,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const request = await storage.sendFriendRequest(userId, toWeyId, message);
       res.json({ message: "Permintaan pertemanan terkirim", request });
     } catch (error: any) {
+      console.error('Add contact error:', error);
       if (error.message === 'Already friends') {
         return res.status(400).json({ message: "Sudah berteman" });
       }
@@ -248,7 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const data = insertChatMessageSchema.parse(req.body);
-      
+
       const message = await storage.sendMessage(userId, data);
       res.json(message);
     } catch (error) {
@@ -284,7 +289,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { requestId } = req.params;
       const { response, userId } = req.body;
-      
+
       if (!['accepted', 'rejected'].includes(response)) {
         return res.status(400).json({ message: "Response tidak valid" });
       }
@@ -304,7 +309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const { isOnline } = req.body;
-      
+
       await storage.updateUserStatus(userId, isOnline);
       res.json({ message: "Status berhasil diupdate" });
     } catch (error) {
@@ -336,7 +341,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const data = insertGlobalChatSchema.parse(req.body);
-      
+
       const message = await storage.sendGlobalMessage(userId, data);
       res.json(message);
     } catch (error) {

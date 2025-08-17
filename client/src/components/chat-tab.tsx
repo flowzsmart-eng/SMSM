@@ -67,10 +67,10 @@ interface FriendRequest {
 
 const formatTime = (dateString: string) => {
   const date = new Date(dateString);
-  return date.toLocaleTimeString('id-ID', { 
-    hour: '2-digit', 
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
     minute: '2-digit',
-    hour12: false 
+    hour12: false
   });
 };
 
@@ -106,9 +106,17 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Mock user object for demonstration purposes, replace with actual auth context
+  const user = { id: userId, fullName: userName, weyId: userWeyId };
+
   // Fetch contacts with online status
   const { data: contacts = [], refetch: refetchContacts } = useQuery<Contact[]>({
     queryKey: ['/api/chat/contacts', userId],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/chat/contacts/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch contacts');
+      return res.json();
+    },
     enabled: !!userId,
     refetchInterval: 5000, // Increased interval to check online status more frequently
   });
@@ -130,11 +138,15 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   const privateMessages = privateMessagesQuery.data || [];
   const refetchPrivateMessages = privateMessagesQuery.refetch;
-  const filteredMessages = privateMessages;
 
   // Fetch global messages
   const { data: globalMessages = [], refetch: refetchGlobalMessages } = useQuery<GlobalMessage[]>({
     queryKey: ['/api/chat/global'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/chat/global');
+      if (!res.ok) throw new Error('Failed to fetch global messages');
+      return res.json();
+    },
     refetchInterval: 3000,
   });
 
@@ -150,6 +162,11 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   // Fetch friend requests
   const { data: friendRequests = [], refetch: refetchFriendRequests } = useQuery<FriendRequest[]>({
     queryKey: ['/api/chat/friend-requests', userId],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/chat/friend-requests/${userId}`);
+      if (!res.ok) throw new Error('Failed to fetch friend requests');
+      return res.json();
+    },
     enabled: !!userId,
     refetchInterval: 5000, // Check for new requests periodically
   });
