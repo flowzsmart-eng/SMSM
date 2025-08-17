@@ -113,12 +113,24 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     refetchInterval: 5000, // Increased interval to check online status more frequently
   });
 
-  // Fetch private messages
-  const { data: privateMessages = [], refetch: refetchPrivateMessages } = useQuery<Message[]>({
-    queryKey: ['/api/chat/messages', userId, selectedContact?.contactWeyId],
-    enabled: !!userId && !!selectedContact?.contactWeyId,
-    refetchInterval: 2000,
+  // Fetch private messages for selected contact
+  const privateMessagesQuery = useQuery({
+    queryKey: ['privateMessages', userId, selectedContact?.contactWeyId],
+    queryFn: async () => {
+      if (!selectedContact?.contactWeyId) return [];
+      const response = await apiRequest('GET', `/api/chat/messages/${userId}/${selectedContact.contactWeyId}`);
+      if (!response.ok) {
+        throw new Error('Gagal mengambil pesan');
+      }
+      return response.json();
+    },
+    enabled: !!selectedContact?.contactWeyId,
+    refetchInterval: 3000,
   });
+
+  const privateMessages = privateMessagesQuery.data || [];
+  const refetchPrivateMessages = privateMessagesQuery.refetch;
+  const filteredMessages = privateMessages;
 
   // Fetch global messages
   const { data: globalMessages = [], refetch: refetchGlobalMessages } = useQuery<GlobalMessage[]>({
@@ -263,7 +275,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     });
   };
 
-  
+
 
   // Main chat interface
   return (

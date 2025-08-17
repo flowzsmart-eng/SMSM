@@ -280,10 +280,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/chat/friend-requests/:userId/:requestId/respond", async (req, res) => {
+  app.put("/api/chat/friend-requests/:requestId", async (req, res) => {
     try {
-      const { userId, requestId } = req.params;
-      const { response } = req.body;
+      const { requestId } = req.params;
+      const { response, userId } = req.body;
       
       if (!['accepted', 'rejected'].includes(response)) {
         return res.status(400).json({ message: "Response tidak valid" });
