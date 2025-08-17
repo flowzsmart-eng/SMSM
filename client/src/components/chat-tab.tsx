@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Users, MessageCircle, Send, Plus, ArrowLeft, UserPlus, Zap, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useVisibility } from '@/hooks/use-visibility';
+import { useWebSocket } from '@/hooks/use-websocket';
 import { apiRequest } from '@/lib/queryClient';
 
 interface ChatTabProps {
@@ -108,6 +109,20 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const isPageVisible = useVisibility();
+  
+  // WebSocket connection for real-time chat
+  const { isConnected: isWebSocketConnected } = useWebSocket({
+    userId,
+    onMessage: (data) => {
+      if (data.type === 'new_message') {
+        // Show notification for new messages
+        toast({
+          title: "💬 Pesan Baru",
+          description: `Dari ${data.message.fromUser?.fullName || data.message.fromUser?.weyId}`,
+        });
+      }
+    }
+  });
 
   // Update activity timestamp when user interacts
   const updateActivity = () => {
@@ -129,7 +144,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive) ? 30000 : false, // Stop polling when inactive
+    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive && !isWebSocketConnected) ? 60000 : false, // Reduced polling with WebSocket
     staleTime: 20000, // Consider data fresh for 20 seconds
     gcTime: 60000, // Keep in cache for 60 seconds
   });
@@ -149,7 +164,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return response.json();
     },
     enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
-    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive) ? 15000 : false, // Stop polling when inactive
+    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive && !isWebSocketConnected) ? 30000 : false, // Reduced polling with WebSocket
     staleTime: 10000, // Fresh for 10 seconds
     gcTime: 30000, // Cache for 30 seconds
   });
@@ -162,7 +177,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       if (!res.ok) throw new Error('Failed to fetch global messages');
       return res.json();
     },
-    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive) ? 20000 : false, // Stop polling when inactive
+    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive && !isWebSocketConnected) ? 40000 : false, // Reduced polling with WebSocket
     staleTime: 15000, // Consider data fresh for 15 seconds
     gcTime: 45000, // Keep in cache for 45 seconds
   });
@@ -434,13 +449,19 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
         // Tabs for navigation
         <Tabs value={activeChat} onValueChange={setActiveChat} className="flex-1 flex flex-col">
           <TabsList className="grid w-full grid-cols-2 mx-4 mt-4">
-            <TabsTrigger value="contacts" className="flex items-center gap-2">
+            <TabsTrigger value="contacts" className="flex items-center gap-2 relative">
               <Users className="h-4 w-4" />
               Kontak
+              {isWebSocketConnected && (
+                <div className="absolute -top-1 -right-1 h-2 w-2 bg-green-500 rounded-full" title="Real-time terhubung"></div>
+              )}
             </TabsTrigger>
-            <TabsTrigger value="global" className="flex items-center gap-2">
+            <TabsTrigger value="global" className="flex items-center gap-2 relative">
               <MessageCircle className="h-4 w-4" />
               Global Chat
+              {isWebSocketConnected && (
+                <div className="absolute -top-1 -right-1 h-2 w-2 bg-green-500 rounded-full" title="Real-time terhubung"></div>
+              )}
             </TabsTrigger>
           </TabsList>
 
