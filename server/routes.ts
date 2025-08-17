@@ -301,20 +301,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         switch (data.type) {
           case 'auth':
             // Prevent duplicate authentication
-            if (isAuthenticated) {
-              console.log(`User ${userId} already authenticated, ignoring duplicate auth`);
+            if (isAuthenticated && userId === data.userId) {
+              console.log(`User ${data.userId} already authenticated, ignoring duplicate auth`);
+              ws.send(JSON.stringify({
+                type: 'auth_success',
+                message: 'Already connected to real-time chat'
+              }));
               return;
             }
             
-            userId = data.userId;
+            const newUserId = data.userId;
             
             // Close any existing connection for this user
-            const existingWs = connectedUsers.get(userId);
+            const existingWs = connectedUsers.get(newUserId);
             if (existingWs && existingWs !== ws && existingWs.readyState === WebSocket.OPEN) {
-              console.log(`Closing existing connection for user ${userId}`);
+              console.log(`Closing existing connection for user ${newUserId}`);
               existingWs.close(1000, 'New connection established');
+              connectedUsers.delete(newUserId);
             }
             
+            userId = newUserId;
             connectedUsers.set(userId, ws);
             isAuthenticated = true;
             await storage.updateUserStatus(userId, true);
