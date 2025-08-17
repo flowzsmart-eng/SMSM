@@ -262,7 +262,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     server: httpServer,
     path: '/ws',
     perMessageDeflate: false, // Disable compression for better compatibility
-    clientTracking: true
+    clientTracking: true,
+    maxPayload: 16 * 1024, // 16KB max message size
+    handleProtocols: () => false, // No subprotocols
+    verifyClient: (info) => {
+      // Basic verification - can be enhanced later
+      return true;
+    }
   });
 
   // Helper function to broadcast to specific user
