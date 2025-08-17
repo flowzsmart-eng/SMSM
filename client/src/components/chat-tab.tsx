@@ -211,12 +211,14 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log('Private message sent successfully:', data);
       refetchPrivateMessages();
       refetchContacts(); // To update unread counts
       setMessageInput('');
     },
-    onError: () => {
+    onError: (error) => {
+      console.error('Private message send error:', error);
       toast({
         title: '❌ Gagal',
         description: 'Pesan tidak terkirim',
@@ -276,16 +278,21 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const handleSendMessage = (messageType: 'text' | 'ping' = 'text') => {
     if (!messageInput.trim() && messageType === 'text') return;
 
+    console.log('handleSendMessage called:', { messageType, messageInput, activeChat, selectedContact });
+
     if (activeChat === 'global') {
       sendGlobalMessageMutation.mutate({
         content: messageType === 'ping' ? '⚡ WEY!' : messageInput,
       });
     } else if (selectedContact) {
+      console.log('Sending private message to:', selectedContact.contactWeyId);
       sendPrivateMessageMutation.mutate({
         toWeyId: selectedContact.contactWeyId,
         content: messageType === 'ping' ? '⚡ WEY!' : messageInput,
         messageType,
       });
+    } else {
+      console.log('No contact selected for private message');
     }
   };
 

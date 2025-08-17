@@ -238,17 +238,18 @@ export class MemoryStorage implements IStorage {
 
     return await Promise.all(userContacts.map(async contact => {
       const contactUser = await this.getUserByWeyId(contact.contactWeyId);
+      const user = await this.getUserById(userId);
       const lastMessage = this.chatMessages
         .filter(msg =>
           (msg.fromUserId === userId && msg.toWeyId === contact.contactWeyId) ||
-          (msg.toWeyId === userId && msg.fromUserId === contactUser?.id)
+          (msg.fromUserId === contactUser?.id && msg.toWeyId === user?.weyId)
         )
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
 
       const unreadCount = this.chatMessages
         .filter(msg =>
           msg.fromUserId === contactUser?.id &&
-          msg.toWeyId === userId &&
+          msg.toWeyId === user?.weyId &&
           !msg.isRead
         ).length;
 
@@ -285,10 +286,13 @@ export class MemoryStorage implements IStorage {
     const contactUser = await this.getUserByWeyId(contactWeyId);
     if (!contactUser) return [];
 
-    return this.chatMessages
+    const currentUser = await this.getUserById(userId);
+    if (!currentUser) return [];
+
+    const messages = this.chatMessages
       .filter(msg =>
         (msg.fromUserId === userId && msg.toWeyId === contactWeyId) ||
-        (msg.fromUserId === contactUser.id && msg.toWeyId === userId)
+        (msg.fromUserId === contactUser.id && msg.toWeyId === currentUser.weyId)
       )
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, limit)
@@ -301,6 +305,9 @@ export class MemoryStorage implements IStorage {
         fromUserId: msg.fromUserId,
         isFromCurrentUser: msg.fromUserId === userId
       }));
+
+    console.log(`Getting messages between ${userId} (${currentUser.weyId}) and ${contactWeyId}:`, messages.length);
+    return messages;
   }
 
   async sendMessage(fromUserId: string, data: InsertChatMessage): Promise<ChatMessage> {
@@ -318,12 +325,13 @@ export class MemoryStorage implements IStorage {
 
   async markMessagesAsRead(userId: string, contactWeyId: string): Promise<void> {
     const contactUser = await this.getUserByWeyId(contactWeyId);
-    if (!contactUser) return;
+    const currentUser = await this.getUserById(userId);
+    if (!contactUser || !currentUser) return;
 
     this.chatMessages
       .filter(msg =>
         msg.fromUserId === contactUser.id &&
-        msg.toWeyId === userId &&
+        msg.toWeyId === currentUser.weyId &&
         !msg.isRead
       )
       .forEach(msg => {

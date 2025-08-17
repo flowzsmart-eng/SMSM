@@ -254,9 +254,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { userId } = req.params;
       const data = insertChatMessageSchema.parse(req.body);
 
+      console.log('Sending message:', { userId, data });
       const message = await storage.sendMessage(userId, data);
+      console.log('Message sent:', message);
       res.json(message);
     } catch (error) {
+      console.error('Message send error:', error);
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Data pesan tidak valid", errors: error.errors });
       }
