@@ -291,6 +291,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   wss.on('connection', (ws: WebSocket) => {
     console.log('New WebSocket connection');
     let userId: string | null = null;
+    let isAuthenticated = false;
 
     ws.on('message', async (message: Buffer) => {
       try {
@@ -299,8 +300,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         switch (data.type) {
           case 'auth':
+            // Prevent duplicate authentication
+            if (isAuthenticated) {
+              console.log(`User ${userId} already authenticated, ignoring duplicate auth`);
+              return;
+            }
+            
             userId = data.userId;
+            
+            // Close any existing connection for this user
+            const existingWs = connectedUsers.get(userId);
+            if (existingWs && existingWs !== ws && existingWs.readyState === WebSocket.OPEN) {
+              console.log(`Closing existing connection for user ${userId}`);
+              existingWs.close(1000, 'New connection established');
+            }
+            
             connectedUsers.set(userId, ws);
+            isAuthenticated = true;
             await storage.updateUserStatus(userId, true);
             ws.send(JSON.stringify({
               type: 'auth_success',
@@ -477,10 +493,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     ws.on('close', async () => {
-      if (userId) {
+      if (userId && isAuthenticated) {
         console.log(`User ${userId} disconnected`);
-        connectedUsers.delete(userId);
-        await storage.updateUserStatus(userId, false);
+        // Only delete if this is the current connection for the user
+        if (connectedUsers.get(userId) === ws) {
+          connectedUsers.delete(userId);
+          await storage.updateUserStatus(userId, false);
+        }
+        isAuthenticated = false;
       }
     });
 
