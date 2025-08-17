@@ -42,6 +42,8 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<QuickActionTemplate | null>(null);
+  const [lastClickTime, setLastClickTime] = useState<Record<string, number>>({});
+  const [clickedTemplate, setClickedTemplate] = useState<string | null>(null);
   const [customTemplates, setCustomTemplates] = useState<QuickActionTemplate[]>([]);
   
   // Attractive emoji options for user selection
@@ -101,10 +103,13 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions', userId] });
-      queryClient.invalidateQueries({ queryKey: ['/api/analytics/balance', userId] });
-      queryClient.invalidateQueries({ queryKey: ['/api/analytics/categories', userId] });
-      queryClient.invalidateQueries({ queryKey: ['/api/analytics/averages', userId] });
+      // Invalidate queries with a slight delay to prevent rapid updates
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['/api/transactions', userId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/analytics/balance', userId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/analytics/categories', userId] });
+        queryClient.invalidateQueries({ queryKey: ['/api/analytics/averages', userId] });
+      }, 500);
       
       toast({
         title: "✅ Transaksi Cepat Berhasil!",
@@ -238,6 +243,22 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
   };
 
   const handleTemplateClick = (template: QuickActionTemplate) => {
+    const now = Date.now();
+    const lastClick = lastClickTime[template.id] || 0;
+    
+    // Prevent rapid multiple clicks (minimum 1 second between clicks)
+    if (now - lastClick < 1000 || clickedTemplate === template.id || quickTransactionMutation.isPending) {
+      return;
+    }
+    
+    setLastClickTime(prev => ({ ...prev, [template.id]: now }));
+    setClickedTemplate(template.id);
+    
+    // Reset clicked state after 1 second
+    setTimeout(() => {
+      setClickedTemplate(null);
+    }, 1000);
+    
     handleQuickTransaction(template);
   };
 
@@ -419,7 +440,11 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                       </div>
                     ) : (
                       <div 
-                        className="relative p-4 h-auto w-full flex items-center justify-between border border-gray-200 rounded-lg hover:bg-red-50 transition-colors hover:border-red-300 group cursor-pointer"
+                        className={`relative p-4 h-auto w-full flex items-center justify-between border border-gray-200 rounded-lg transition-colors group cursor-pointer ${
+                          clickedTemplate === template.id 
+                            ? 'bg-red-100 border-red-400 scale-95' 
+                            : 'hover:bg-red-50 hover:border-red-300'
+                        } ${quickTransactionMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
                         onClick={() => handleTemplateClick(template)}
                       >
                         <div className="flex items-center space-x-3">
@@ -508,7 +533,11 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                       </div>
                     ) : (
                       <div 
-                        className="relative p-4 h-auto w-full flex items-center justify-between border border-gray-200 rounded-lg hover:bg-green-50 transition-colors hover:border-green-300 group cursor-pointer"
+                        className={`relative p-4 h-auto w-full flex items-center justify-between border border-gray-200 rounded-lg transition-colors group cursor-pointer ${
+                          clickedTemplate === template.id 
+                            ? 'bg-green-100 border-green-400 scale-95' 
+                            : 'hover:bg-green-50 hover:border-green-300'
+                        } ${quickTransactionMutation.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
                         onClick={() => handleTemplateClick(template)}
                       >
                         <div className="flex items-center space-x-3">
