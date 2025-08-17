@@ -150,12 +150,18 @@ export const insertFriendRequestSchema = createInsertSchema(friendRequests).omit
   updatedAt: true,
 });
 
+export const insertUserStatusSchema = createInsertSchema(userStatus).omit({
+  userId: true,
+  lastSeen: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type InsertContact = z.infer<typeof insertContactSchema>;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type InsertGlobalChat = z.infer<typeof insertGlobalChatSchema>;
 export type InsertFriendRequest = z.infer<typeof insertFriendRequestSchema>;
+export type InsertUserStatus = z.infer<typeof insertUserStatusSchema>;
 export type User = typeof users.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;

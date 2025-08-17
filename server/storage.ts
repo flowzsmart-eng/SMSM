@@ -8,7 +8,11 @@ import {
   type ChatMessage,
   type InsertChatMessage,
   type GlobalChat,
-  type InsertGlobalChat
+  type InsertGlobalChat,
+  type FriendRequest,
+  type InsertFriendRequest,
+  type UserStatus,
+  type InsertUserStatus
 } from "@shared/schema";
 import { nanoid } from "nanoid";
 
@@ -42,6 +46,15 @@ export interface IStorage {
   markMessagesAsRead(userId: string, contactWeyId: string): Promise<void>;
   getGlobalChatMessages(limit?: number): Promise<any[]>;
   sendGlobalMessage(userId: string, data: InsertGlobalChat): Promise<GlobalChat>;
+  
+  // Friend request methods
+  sendFriendRequest(fromUserId: string, toWeyId: string, message: string): Promise<FriendRequest>;
+  getFriendRequests(userId: string): Promise<any[]>;
+  respondToFriendRequest(requestId: string, userId: string, response: string): Promise<FriendRequest>;
+  
+  // User status methods
+  updateUserStatus(userId: string, isOnline: boolean): Promise<void>;
+  getUserStatus(weyId: string): Promise<UserStatus | null>;
 }
 
 export class MemoryStorage implements IStorage {
@@ -50,11 +63,8 @@ export class MemoryStorage implements IStorage {
   private contacts: Contact[] = [];
   private chatMessages: ChatMessage[] = [];
   private globalChatMessages: GlobalChat[] = [];
-  private friendRequests: any[] = [];
-  private userStatuses: any[] = [];
-
-  constructor() {
-  }
+  private friendRequests: FriendRequest[] = [];
+  private userStatuses: UserStatus[] = [];
 
   generateWeyId(): string {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -257,6 +267,7 @@ export class MemoryStorage implements IStorage {
       id: nanoid(),
       userId,
       ...data,
+      status: data.status || "accepted",
       createdAt: new Date(),
     };
     this.contacts.push(contact);
@@ -348,6 +359,123 @@ export class MemoryStorage implements IStorage {
     };
     this.globalChatMessages.push(message);
     return message;
+  }
+
+  // Friend request methods
+  async sendFriendRequest(fromUserId: string, toWeyId: string, message: string): Promise<FriendRequest> {
+    // Get the target user
+    const toUser = await this.getUserByWeyId(toWeyId);
+    if (!toUser) {
+      throw new Error('User not found');
+    }
+
+    // Check if they are already friends
+    const existingContact = this.contacts.find(
+      contact => contact.userId === fromUserId && contact.contactWeyId === toWeyId
+    );
+    if (existingContact) {
+      throw new Error('Already friends');
+    }
+
+    // Check if request already exists
+    const existingRequest = this.friendRequests.find(
+      req => req.fromUserId === fromUserId && req.toUserId === toUser.id && req.status === 'pending'
+    );
+    if (existingRequest) {
+      throw new Error('Friend request already sent');
+    }
+
+    const request: FriendRequest = {
+      id: nanoid(),
+      fromUserId,
+      toUserId: toUser.id,
+      status: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.friendRequests.push(request);
+    return request;
+  }
+
+  async getFriendRequests(userId: string): Promise<any[]> {
+    const requests = this.friendRequests.filter(
+      req => req.toUserId === userId && req.status === 'pending'
+    );
+
+    return await Promise.all(requests.map(async req => {
+      const fromUser = await this.getUserById(req.fromUserId);
+      return {
+        id: req.id,
+        fromUser: fromUser ? {
+          id: fromUser.id,
+          fullName: fromUser.fullName,
+          weyId: fromUser.weyId
+        } : null,
+        status: req.status,
+        createdAt: req.createdAt
+      };
+    }));
+  }
+
+  async respondToFriendRequest(requestId: string, userId: string, response: string): Promise<FriendRequest> {
+    const request = this.friendRequests.find(
+      req => req.id === requestId && req.toUserId === userId && req.status === 'pending'
+    );
+    
+    if (!request) {
+      throw new Error('Friend request not found');
+    }
+
+    request.status = response as 'accepted' | 'rejected';
+    request.updatedAt = new Date();
+
+    // If accepted, add both users as contacts
+    if (response === 'accepted') {
+      const fromUser = await this.getUserById(request.fromUserId);
+      const toUser = await this.getUserById(userId);
+      
+      if (fromUser && toUser) {
+        // Add contact for requester
+        await this.addContact(request.fromUserId, {
+          contactWeyId: toUser.weyId,
+          contactName: toUser.fullName,
+          status: 'accepted'
+        });
+
+        // Add contact for accepter
+        await this.addContact(userId, {
+          contactWeyId: fromUser.weyId,
+          contactName: fromUser.fullName,
+          status: 'accepted'
+        });
+      }
+    }
+
+    return request;
+  }
+
+  // User status methods
+  async updateUserStatus(userId: string, isOnline: boolean): Promise<void> {
+    const existingStatus = this.userStatuses.find(status => status.userId === userId);
+    
+    if (existingStatus) {
+      existingStatus.isOnline = isOnline;
+      existingStatus.lastSeen = new Date();
+    } else {
+      const newStatus: UserStatus = {
+        userId,
+        isOnline,
+        lastSeen: new Date(),
+      };
+      this.userStatuses.push(newStatus);
+    }
+  }
+
+  async getUserStatus(weyId: string): Promise<UserStatus | null> {
+    const user = await this.getUserByWeyId(weyId);
+    if (!user) return null;
+
+    return this.userStatuses.find(status => status.userId === user.id) || null;
   }
 }
 
