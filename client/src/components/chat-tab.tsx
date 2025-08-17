@@ -330,8 +330,13 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
             </div>
             <p className="text-sm text-green-600">Wey ID Anda: <span className="font-mono font-bold">{userWeyId}</span></p>
             <p className="text-xs text-gray-500">
-              Status: {isConnected ? 'Terhubung' : 'Tidak terhubung'}
+              Status: {isConnected ? '🟢 Terhubung' : '🔴 Tidak terhubung'}
             </p>
+            {!isConnected && (
+              <p className="text-xs text-orange-600">
+                Mencoba menghubungkan kembali...
+              </p>
+            )}
           </div>
           <Dialog open={isAddContactOpen} onOpenChange={setIsAddContactOpen}>
             <DialogTrigger asChild>

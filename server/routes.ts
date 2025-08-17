@@ -260,7 +260,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // WebSocket Server for real-time chat
   const wss = new WebSocketServer({ 
     server: httpServer,
-    path: '/ws'
+    path: '/ws',
+    perMessageDeflate: false, // Disable compression for better compatibility
+    clientTracking: true
   });
 
   // Helper function to broadcast to specific user

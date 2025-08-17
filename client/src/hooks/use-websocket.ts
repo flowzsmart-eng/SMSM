@@ -18,10 +18,15 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
     if (!userId) return;
 
     try {
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      // For Replit, always use the proper WebSocket URL construction
+      const isHttps = window.location.protocol === "https:";
+      const protocol = isHttps ? "wss:" : "ws:";
+      const host = window.location.host;
+      const wsUrl = `${protocol}//${host}/ws`;
       
       console.log('Connecting to WebSocket:', wsUrl);
+      console.log('Protocol:', protocol, 'Host:', host);
+      
       const ws = new WebSocket(wsUrl);
       
       ws.onopen = () => {
@@ -54,10 +59,20 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
       ws.onclose = (event) => {
         console.log('WebSocket disconnected:', event.code, event.reason);
         setIsConnected(false);
+        wsRef.current = null;
         
-        // Attempt to reconnect if not intentionally closed and under retry limit
-        if (event.code !== 1000 && userId && reconnectAttemptsRef.current < maxReconnectAttempts) {
-          const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000); // Exponential backoff, max 30s
+        // Only attempt to reconnect if:
+        // 1. Not intentionally closed (code 1000)
+        // 2. User is still logged in
+        // 3. Haven't exceeded retry limit
+        // 4. Not a fatal error (code 1006 means connection failed)
+        const shouldReconnect = event.code !== 1000 && 
+                               userId && 
+                               reconnectAttemptsRef.current < maxReconnectAttempts &&
+                               (event.code === 1006 || event.code === 1011 || event.code === 1012);
+        
+        if (shouldReconnect) {
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 10000); // Max 10s delay
           console.log(`Attempting to reconnect WebSocket in ${delay}ms... (attempt ${reconnectAttemptsRef.current + 1}/${maxReconnectAttempts})`);
           
           reconnectTimeoutRef.current = setTimeout(() => {
@@ -65,14 +80,20 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
             connect();
           }, delay);
         } else if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
-          setError('Failed to reconnect after multiple attempts');
+          setError('Koneksi terputus: Coba refresh halaman');
+          console.error('Max reconnection attempts reached');
         }
       };
 
       ws.onerror = (error) => {
         console.error('WebSocket error:', error);
-        setError('WebSocket connection error');
+        setError('Koneksi chat bermasalah');
         setIsConnected(false);
+        
+        // If WebSocket fails to connect initially, try again after a short delay
+        if (wsRef.current && wsRef.current.readyState === WebSocket.CONNECTING) {
+          console.log('WebSocket failed during connection, will retry...');
+        }
       };
 
       wsRef.current = ws;
