@@ -460,10 +460,11 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
           </TabsContent>
 
           <TabsContent value="global" className="flex-1 flex flex-col">
-            {/* Global Chat Messages */}
+            {/* Global Chat Messages - WhatsApp style with history above */}
             <ScrollArea className="flex-1 p-4">
-              <div className="space-y-3">
-                {globalMessages.map((message) => (
+              <div className="space-y-3 flex flex-col-reverse">
+                <div ref={messagesEndRef} />
+                {[...globalMessages].reverse().map((message) => (
                   <div
                     key={message.id}
                     className={`flex ${message.user?.id === userId ? 'justify-end' : 'justify-start'}`}
@@ -485,7 +486,6 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                     </div>
                   </div>
                 ))}
-                <div ref={messagesEndRef} />
               </div>
             </ScrollArea>
 
@@ -528,10 +528,11 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
             </div>
           </div>
 
-          {/* Private Messages */}
+          {/* Private Messages - WhatsApp style with history above */}
           <ScrollArea className="flex-1 p-4">
-            <div className="space-y-3">
-              {privateMessages.map((message) => (
+            <div className="space-y-3 flex flex-col-reverse">
+              <div ref={messagesEndRef} />
+              {[...privateMessages].reverse().map((message) => (
                 <div
                   key={message.id}
                   className={`flex ${message.isFromCurrentUser ? 'justify-end' : 'justify-start'}`}
@@ -548,7 +549,6 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                   </div>
                 </div>
               ))}
-              <div ref={messagesEndRef} />
             </div>
           </ScrollArea>
 
