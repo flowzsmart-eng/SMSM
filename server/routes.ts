@@ -291,7 +291,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   wss.on('connection', (ws: WebSocket) => {
     console.log('New WebSocket connection');
     let userId: string | null = null;
-    let isAuthenticated = false;
 
     ws.on('message', async (message: Buffer) => {
       try {
@@ -300,29 +299,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         switch (data.type) {
           case 'auth':
-            // Prevent duplicate authentication
-            if (isAuthenticated && userId === data.userId) {
-              console.log(`User ${data.userId} already authenticated, ignoring duplicate auth`);
-              ws.send(JSON.stringify({
-                type: 'auth_success',
-                message: 'Already connected to real-time chat'
-              }));
-              return;
-            }
-            
-            const newUserId = data.userId;
-            
-            // Close any existing connection for this user
-            const existingWs = connectedUsers.get(newUserId);
-            if (existingWs && existingWs !== ws && existingWs.readyState === WebSocket.OPEN) {
-              console.log(`Closing existing connection for user ${newUserId}`);
-              existingWs.close(1000, 'New connection established');
-              connectedUsers.delete(newUserId);
-            }
-            
-            userId = newUserId;
+            userId = data.userId;
             connectedUsers.set(userId, ws);
-            isAuthenticated = true;
             await storage.updateUserStatus(userId, true);
             ws.send(JSON.stringify({
               type: 'auth_success',
@@ -499,14 +477,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     ws.on('close', async () => {
-      if (userId && isAuthenticated) {
+      if (userId) {
         console.log(`User ${userId} disconnected`);
-        // Only delete if this is the current connection for the user
-        if (connectedUsers.get(userId) === ws) {
-          connectedUsers.delete(userId);
-          await storage.updateUserStatus(userId, false);
-        }
-        isAuthenticated = false;
+        connectedUsers.delete(userId);
+        await storage.updateUserStatus(userId, false);
       }
     });
 
