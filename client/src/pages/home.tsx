@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { User, LogOut, Plus } from "lucide-react";
 import AuthModal from "@/components/auth-modal";
