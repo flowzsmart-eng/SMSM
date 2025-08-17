@@ -106,15 +106,6 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Auto scroll to bottom
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [selectedContact, activeChat === 'global' ? globalMessages : privateMessages]); // Re-scroll when messages change
-
   // Fetch contacts with online status
   const { data: contacts = [], refetch: refetchContacts } = useQuery<Contact[]>({
     queryKey: ['/api/chat/contacts', userId],
@@ -134,6 +125,15 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     queryKey: ['/api/chat/global'],
     refetchInterval: 3000,
   });
+
+  // Auto scroll to bottom
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [selectedContact, activeChat === 'global' ? globalMessages : privateMessages]); // Re-scroll when messages change
 
   // Fetch friend requests
   const { data: friendRequests = [], refetch: refetchFriendRequests } = useQuery<FriendRequest[]>({
