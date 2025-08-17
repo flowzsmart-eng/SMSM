@@ -29,6 +29,7 @@ export const contacts = pgTable("contacts", {
   userId: varchar("user_id").references(() => users.id).notNull(),
   contactWeyId: varchar("contact_wey_id").references(() => users.weyId).notNull(),
   contactName: text("contact_name").notNull(),
+  status: varchar("status", { enum: ["accepted", "pending"] }).notNull().default("accepted"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -47,6 +48,21 @@ export const globalChat = pgTable("globalChat", {
   userId: varchar("user_id").references(() => users.id).notNull(),
   content: text("content").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const friendRequests = pgTable("friendRequests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  fromUserId: varchar("from_user_id").references(() => users.id).notNull(),
+  toUserId: varchar("to_user_id").references(() => users.id).notNull(),
+  status: varchar("status", { enum: ["pending", "accepted", "rejected"] }).notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const userStatus = pgTable("userStatus", {
+  userId: varchar("user_id").primaryKey().references(() => users.id),
+  isOnline: boolean("is_online").notNull().default(false),
+  lastSeen: timestamp("last_seen").defaultNow().notNull(),
 });
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -127,16 +143,26 @@ export const insertGlobalChatSchema = createInsertSchema(globalChat).omit({
   createdAt: true,
 });
 
+export const insertFriendRequestSchema = createInsertSchema(friendRequests).omit({
+  id: true,
+  fromUserId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type InsertContact = z.infer<typeof insertContactSchema>;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
 export type InsertGlobalChat = z.infer<typeof insertGlobalChatSchema>;
+export type InsertFriendRequest = z.infer<typeof insertFriendRequestSchema>;
 export type User = typeof users.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type Contact = typeof contacts.$inferSelect;
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type GlobalChat = typeof globalChat.$inferSelect;
+export type FriendRequest = typeof friendRequests.$inferSelect;
+export type UserStatus = typeof userStatus.$inferSelect;
 
 // Authentication schemas
 export const loginSchema = z.object({

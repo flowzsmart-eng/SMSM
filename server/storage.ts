@@ -20,19 +20,19 @@ export interface IStorage {
   getUserByWeyId(weyId: string): Promise<User | null>;
   createUser(user: InsertUser): Promise<User>;
   generateWeyId(): string;
-  
+
   // Transaction methods
   getUserTransactions(userId: string, limit?: number): Promise<Transaction[]>;
   createTransaction(transaction: InsertTransaction & { userId: string }): Promise<Transaction>;
   deleteTransaction(id: string, userId: string): Promise<void>;
-  
+
   // Analytics methods
   getUserBalance(userId: string): Promise<{ income: number; expense: number; balance: number }>;
   getUserTransactionsByDateRange(userId: string, startDate: Date, endDate: Date): Promise<Transaction[]>;
   getUserCategoryStats(userId: string): Promise<Array<{ category: string; total: number; count: number }>>;
   getWeeklyStats(userId: string, weekCount: number): Promise<Array<{ week: string; income: number; expense: number; balance: number; startDate: Date; endDate: Date }>>;
   getTransactionsByDateRange(userId: string, startDate: Date, endDate: Date): Promise<Transaction[]>;
-  
+
   // Chat methods
   getUserContacts(userId: string): Promise<any[]>;
   addContact(userId: string, data: InsertContact): Promise<Contact>;
@@ -50,6 +50,11 @@ export class MemoryStorage implements IStorage {
   private contacts: Contact[] = [];
   private chatMessages: ChatMessage[] = [];
   private globalChatMessages: GlobalChat[] = [];
+  private friendRequests: any[] = [];
+  private userStatuses: any[] = [];
+
+  constructor() {
+  }
 
   generateWeyId(): string {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -122,15 +127,15 @@ export class MemoryStorage implements IStorage {
 
   async getUserBalance(userId: string): Promise<{ income: number; expense: number; balance: number }> {
     const userTransactions = this.transactions.filter(t => t.userId === userId);
-    
+
     const income = userTransactions
       .filter(t => t.type === 'income')
       .reduce((sum, t) => sum + Number(t.amount), 0);
-    
+
     const expense = userTransactions
       .filter(t => t.type === 'expense')
       .reduce((sum, t) => sum + Number(t.amount), 0);
-    
+
     const balance = income - expense;
 
     return { income, expense, balance };
@@ -157,7 +162,7 @@ export class MemoryStorage implements IStorage {
     );
 
     const categoryStats: Record<string, { total: number; count: number }> = {};
-    
+
     expenseTransactions.forEach(transaction => {
       const category = transaction.category;
       if (!categoryStats[category]) {
@@ -177,28 +182,28 @@ export class MemoryStorage implements IStorage {
   async getWeeklyStats(userId: string, weekCount: number = 4): Promise<Array<{ week: string; income: number; expense: number; balance: number; startDate: Date; endDate: Date }>> {
     const stats = [];
     const now = new Date();
-    
+
     for (let i = 0; i < weekCount; i++) {
       const weekStart = new Date(now);
       weekStart.setDate(now.getDate() - (now.getDay() === 0 ? 6 : now.getDay() - 1) - (i * 7));
       weekStart.setHours(0, 0, 0, 0);
-      
+
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekStart.getDate() + 6);
       weekEnd.setHours(23, 59, 59, 999);
 
       const weekTransactions = await this.getUserTransactionsByDateRange(userId, weekStart, weekEnd);
-      
+
       const income = weekTransactions
         .filter(t => t.type === 'income')
         .reduce((sum, t) => sum + Number(t.amount), 0);
-      
+
       const expense = weekTransactions
         .filter(t => t.type === 'expense')
         .reduce((sum, t) => sum + Number(t.amount), 0);
 
       const balance = income - expense;
-      
+
       const weekLabel = i === 0 ? 'Minggu Ini' : 
                       i === 1 ? 'Minggu Lalu' : 
                       `${i + 1} Minggu Lalu`;
@@ -219,7 +224,7 @@ export class MemoryStorage implements IStorage {
   // Chat methods
   async getUserContacts(userId: string): Promise<any[]> {
     const userContacts = this.contacts.filter(contact => contact.userId === userId);
-    
+
     return await Promise.all(userContacts.map(async contact => {
       const contactUser = await this.getUserByWeyId(contact.contactWeyId);
       const lastMessage = this.chatMessages

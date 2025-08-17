@@ -7,7 +7,8 @@ import {
   insertTransactionSchema,
   insertContactSchema,
   insertChatMessageSchema,
-  insertGlobalChatSchema
+  insertGlobalChatSchema,
+  insertFriendRequestSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -209,24 +210,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/chat/contacts/:userId", async (req, res) => {
+  app.post("/api/chat/friend-request/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const data = insertContactSchema.parse(req.body);
+      const { toWeyId, message } = req.body;
       
       // Check if contact exists
-      const contactUser = await storage.getUserByWeyId(data.contactWeyId);
+      const contactUser = await storage.getUserByWeyId(toWeyId);
       if (!contactUser) {
         return res.status(404).json({ message: "Wey ID tidak ditemukan" });
       }
 
-      const contact = await storage.addContact(userId, data);
-      res.json(contact);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Data kontak tidak valid", errors: error.errors });
+      const request = await storage.sendFriendRequest(userId, toWeyId, message);
+      res.json({ message: "Permintaan pertemanan terkirim", request });
+    } catch (error: any) {
+      if (error.message === 'Already friends') {
+        return res.status(400).json({ message: "Sudah berteman" });
       }
-      res.status(500).json({ message: "Gagal menambah kontak" });
+      if (error.message === 'Friend request already sent') {
+        return res.status(400).json({ message: "Permintaan pertemanan sudah dikirim" });
+      }
+      res.status(500).json({ message: "Gagal mengirim permintaan pertemanan" });
     }
   });
 
@@ -262,6 +266,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Pesan ditandai sebagai dibaca" });
     } catch (error) {
       res.status(500).json({ message: "Gagal menandai pesan" });
+    }
+  });
+
+  // Friend request routes
+  app.get("/api/chat/friend-requests/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const requests = await storage.getFriendRequests(userId);
+      res.json(requests);
+    } catch (error) {
+      res.status(500).json({ message: "Gagal mengambil permintaan pertemanan" });
+    }
+  });
+
+  app.post("/api/chat/friend-requests/:userId/:requestId/respond", async (req, res) => {
+    try {
+      const { userId, requestId } = req.params;
+      const { response } = req.body;
+      
+      if (!['accepted', 'rejected'].includes(response)) {
+        return res.status(400).json({ message: "Response tidak valid" });
+      }
+
+      const request = await storage.respondToFriendRequest(requestId, userId, response);
+      res.json({ 
+        message: response === 'accepted' ? "Permintaan pertemanan diterima" : "Permintaan pertemanan ditolak",
+        request 
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Gagal merespon permintaan pertemanan" });
+    }
+  });
+
+  // User status routes
+  app.post("/api/user/status/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { isOnline } = req.body;
+      
+      await storage.updateUserStatus(userId, isOnline);
+      res.json({ message: "Status berhasil diupdate" });
+    } catch (error) {
+      res.status(500).json({ message: "Gagal mengupdate status" });
+    }
+  });
+
+  app.get("/api/user/status/:weyId", async (req, res) => {
+    try {
+      const { weyId } = req.params;
+      const status = await storage.getUserStatus(weyId);
+      res.json(status);
+    } catch (error) {
+      res.status(500).json({ message: "Gagal mengambil status user" });
     }
   });
 
