@@ -1,3 +1,4 @@
+
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from 'ws';
@@ -12,6 +13,9 @@ import {
   insertFriendRequestSchema
 } from "@shared/schema";
 import { z } from "zod";
+
+// WebSocket connection management
+const connectedUsers = new Map<string, WebSocket>();
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication routes
@@ -187,7 +191,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Chat routes
+  // Chat routes - initial data loading only
   app.get("/api/auth/user/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
@@ -205,40 +209,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const contacts = await storage.getUserContacts(userId);
-      // Cache contacts for 10 seconds
-      res.set('Cache-Control', 'public, max-age=10');
       res.json(contacts);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil kontak" });
-    }
-  });
-
-  app.post("/api/chat/contacts/:userId", async (req, res) => {
-    try {
-      const { userId } = req.params;
-      const { toWeyId, message } = req.body;
-
-      if (!toWeyId || !userId) {
-        return res.status(400).json({ message: "Data tidak lengkap" });
-      }
-
-      // Check if contact exists
-      const contactUser = await storage.getUserByWeyId(toWeyId);
-      if (!contactUser) {
-        return res.status(404).json({ message: "Wey ID tidak ditemukan" });
-      }
-
-      const request = await storage.sendFriendRequest(userId, toWeyId, message);
-      res.json({ message: "Permintaan pertemanan terkirim", request });
-    } catch (error: any) {
-      console.error('Add contact error:', error);
-      if (error.message === 'Already friends') {
-        return res.status(400).json({ message: "Sudah berteman" });
-      }
-      if (error.message === 'Friend request already sent') {
-        return res.status(400).json({ message: "Permintaan pertemanan sudah dikirim" });
-      }
-      res.status(500).json({ message: "Gagal mengirim permintaan pertemanan" });
     }
   });
 
@@ -246,99 +219,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId, contactWeyId } = req.params;
       const messages = await storage.getChatMessages(userId, contactWeyId);
-      // Cache messages for 5 seconds
-      res.set('Cache-Control', 'public, max-age=5');
       res.json(messages);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil pesan" });
     }
   });
 
-  app.post("/api/chat/messages/:userId", async (req, res) => {
+  app.get("/api/chat/global", async (req, res) => {
     try {
-      const { userId } = req.params;
-      const data = insertChatMessageSchema.parse(req.body);
-
-      console.log('Sending message:', { userId, data });
-      const message = await storage.sendMessage(userId, data);
-      console.log('Message sent:', message);
-
-      // Placeholder for potential real-time notification logic if needed later without WebSocket
-      const recipientUser = await storage.getUserByWeyId(data.toWeyId);
-      if (recipientUser) {
-         // Logic to push notification through other means if necessary
-      }
-
-      res.json(message);
+      const messages = await storage.getGlobalChatMessages();
+      res.json(messages);
     } catch (error) {
-      console.error('Message send error:', error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Data pesan tidak valid", errors: error.errors });
-      }
-      res.status(500).json({ message: "Gagal mengirim pesan" });
+      res.status(500).json({ message: "Gagal mengambil pesan global" });
     }
   });
 
-  app.post("/api/chat/messages/:userId/:contactWeyId/read", async (req, res) => {
-    try {
-      const { userId, contactWeyId } = req.params;
-      await storage.markMessagesAsRead(userId, contactWeyId);
-      res.json({ message: "Pesan ditandai sebagai dibaca" });
-    } catch (error) {
-      res.status(500).json({ message: "Gagal menandai pesan" });
-    }
-  });
-
-  // Friend request routes with caching
   app.get("/api/chat/friend-requests/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
       const requests = await storage.getFriendRequests(userId);
-      // Cache friend requests for 20 seconds
-      res.set('Cache-Control', 'public, max-age=20');
       res.json(requests);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil permintaan pertemanan" });
     }
   });
 
-  app.put("/api/chat/friend-requests/:requestId", async (req, res) => {
-    try {
-      const { requestId } = req.params;
-      const { response, userId } = req.body;
-
-      if (!['accepted', 'rejected'].includes(response)) {
-        return res.status(400).json({ message: "Response tidak valid" });
-      }
-
-      if (!userId) {
-        return res.status(400).json({ message: "User ID diperlukan" });
-      }
-
-      const request = await storage.respondToFriendRequest(requestId, userId, response);
-      res.json({ 
-        message: response === 'accepted' ? "Permintaan pertemanan diterima" : "Permintaan pertemanan ditolak",
-        request 
-      });
-    } catch (error: any) {
-      console.error('Friend request response error:', error);
-      res.status(500).json({ message: error.message || "Gagal merespon permintaan pertemanan" });
-    }
-  });
-
   // User status routes
-  app.post("/api/user/status/:userId", async (req, res) => {
-    try {
-      const { userId } = req.params;
-      const { isOnline } = req.body;
-
-      await storage.updateUserStatus(userId, isOnline);
-      res.json({ message: "Status berhasil diupdate" });
-    } catch (error) {
-      res.status(500).json({ message: "Gagal mengupdate status" });
-    }
-  });
-
   app.get("/api/user/status/:weyId", async (req, res) => {
     try {
       const { weyId } = req.params;
@@ -349,42 +255,231 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Global Chat routes with caching
-  app.get("/api/chat/global", async (req, res) => {
-    try {
-      const messages = await storage.getGlobalChatMessages();
-      // Cache for 8 seconds to reduce redundant requests
-      res.set('Cache-Control', 'public, max-age=8');
-      res.json(messages);
-    } catch (error) {
-      res.status(500).json({ message: "Gagal mengambil pesan global" });
-    }
-  });
-
-  app.post("/api/chat/global/:userId", async (req, res) => {
-    try {
-      const { userId } = req.params;
-      const data = insertGlobalChatSchema.parse(req.body);
-
-      const message = await storage.sendGlobalMessage(userId, data);
-
-      // Placeholder for potential real-time broadcast logic if needed later without WebSocket
-      if ((global as any).broadcastToAll) {
-        // Logic to broadcast global message through other means if necessary
-      }
-
-      res.json(message);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Data pesan global tidak valid", errors: error.errors });
-      }
-      res.status(500).json({ message: "Gagal mengirim pesan global" });
-    }
-  });
-
   const httpServer = createServer(app);
 
-  // WebSocket Server for real-time chat - REMOVED
+  // WebSocket Server for real-time chat
+  const wss = new WebSocketServer({ 
+    server: httpServer,
+    path: '/ws'
+  });
+
+  // Helper function to broadcast to specific user
+  const sendToUser = (userId: string, data: any) => {
+    const userWs = connectedUsers.get(userId);
+    if (userWs && userWs.readyState === WebSocket.OPEN) {
+      userWs.send(JSON.stringify(data));
+    }
+  };
+
+  // Helper function to broadcast to all connected users
+  const broadcastToAll = (data: any) => {
+    connectedUsers.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(data));
+      }
+    });
+  };
+
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('New WebSocket connection');
+    let userId: string | null = null;
+
+    ws.on('message', async (message: Buffer) => {
+      try {
+        const data = JSON.parse(message.toString());
+        console.log('WebSocket message received:', data);
+
+        switch (data.type) {
+          case 'auth':
+            userId = data.userId;
+            connectedUsers.set(userId, ws);
+            await storage.updateUserStatus(userId, true);
+            ws.send(JSON.stringify({
+              type: 'auth_success',
+              message: 'Connected to real-time chat'
+            }));
+            console.log(`User ${userId} authenticated via WebSocket`);
+            break;
+
+          case 'add_contact':
+            if (!userId) break;
+            try {
+              const request = await storage.sendFriendRequest(userId, data.toWeyId, data.message);
+              
+              // Find recipient and send real-time notification
+              const recipientUser = await storage.getUserByWeyId(data.toWeyId);
+              if (recipientUser) {
+                sendToUser(recipientUser.id, {
+                  type: 'friend_request',
+                  request: {
+                    ...request,
+                    fromUser: await storage.getUserById(userId)
+                  }
+                });
+              }
+
+              ws.send(JSON.stringify({
+                type: 'add_contact_success',
+                message: 'Permintaan pertemanan terkirim'
+              }));
+            } catch (error: any) {
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: error.message
+              }));
+            }
+            break;
+
+          case 'respond_friend_request':
+            if (!userId) break;
+            try {
+              const request = await storage.respondToFriendRequest(data.requestId, userId, data.response);
+              
+              // Notify the sender
+              sendToUser(request.fromUserId, {
+                type: 'friend_request_response',
+                response: data.response,
+                message: data.response === 'accepted' ? 'Permintaan pertemanan diterima' : 'Permintaan pertemanan ditolak'
+              });
+
+              // Send updated contacts to both users
+              const userContacts = await storage.getUserContacts(userId);
+              ws.send(JSON.stringify({
+                type: 'contacts_updated',
+                contacts: userContacts
+              }));
+
+              if (data.response === 'accepted') {
+                const senderContacts = await storage.getUserContacts(request.fromUserId);
+                sendToUser(request.fromUserId, {
+                  type: 'contacts_updated',
+                  contacts: senderContacts
+                });
+              }
+
+            } catch (error: any) {
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: error.message
+              }));
+            }
+            break;
+
+          case 'send_message':
+            if (!userId) break;
+            try {
+              const messageData = insertChatMessageSchema.parse(data.messageData);
+              const message = await storage.sendMessage(userId, messageData);
+              
+              // Get sender info
+              const sender = await storage.getUserById(userId);
+              
+              // Find recipient and send real-time message
+              const recipientUser = await storage.getUserByWeyId(messageData.toWeyId);
+              if (recipientUser) {
+                sendToUser(recipientUser.id, {
+                  type: 'new_message',
+                  message: {
+                    ...message,
+                    fromUser: sender
+                  }
+                });
+
+                // Update recipient's contacts
+                const recipientContacts = await storage.getUserContacts(recipientUser.id);
+                sendToUser(recipientUser.id, {
+                  type: 'contacts_updated',
+                  contacts: recipientContacts
+                });
+              }
+
+              // Send confirmation to sender
+              ws.send(JSON.stringify({
+                type: 'message_sent',
+                message: message
+              }));
+
+              // Update sender's contacts
+              const senderContacts = await storage.getUserContacts(userId);
+              ws.send(JSON.stringify({
+                type: 'contacts_updated',
+                contacts: senderContacts
+              }));
+
+            } catch (error) {
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: 'Gagal mengirim pesan'
+              }));
+            }
+            break;
+
+          case 'send_global_message':
+            if (!userId) break;
+            try {
+              const globalMessageData = insertGlobalChatSchema.parse(data.messageData);
+              const message = await storage.sendGlobalMessage(userId, globalMessageData);
+              
+              // Get sender info
+              const sender = await storage.getUserById(userId);
+              
+              // Broadcast to all users
+              broadcastToAll({
+                type: 'new_global_message',
+                message: {
+                  ...message,
+                  user: sender
+                }
+              });
+
+            } catch (error) {
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: 'Gagal mengirim pesan global'
+              }));
+            }
+            break;
+
+          case 'mark_messages_read':
+            if (!userId) break;
+            try {
+              await storage.markMessagesAsRead(userId, data.contactWeyId);
+              
+              // Update contacts for the user
+              const contacts = await storage.getUserContacts(userId);
+              ws.send(JSON.stringify({
+                type: 'contacts_updated',
+                contacts: contacts
+              }));
+            } catch (error) {
+              ws.send(JSON.stringify({
+                type: 'error',
+                message: 'Gagal menandai pesan sebagai dibaca'
+              }));
+            }
+            break;
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+        ws.send(JSON.stringify({
+          type: 'error',
+          message: 'Invalid message format'
+        }));
+      }
+    });
+
+    ws.on('close', async () => {
+      if (userId) {
+        console.log(`User ${userId} disconnected`);
+        connectedUsers.delete(userId);
+        await storage.updateUserStatus(userId, false);
+      }
+    });
+
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+    });
+  });
 
   return httpServer;
 }

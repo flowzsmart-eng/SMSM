@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+
+import { useEffect, useRef, useState, useCallback } from 'react';
 
 interface WebSocketHookProps {
   userId?: string;
@@ -10,10 +10,11 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const queryClient = useQueryClient();
   const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  const reconnectAttemptsRef = useRef(0);
+  const maxReconnectAttempts = 5;
 
-  const connect = () => {
+  const connect = useCallback(() => {
     if (!userId) return;
 
     try {
@@ -27,6 +28,7 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
         console.log('WebSocket connected');
         setIsConnected(true);
         setError(null);
+        reconnectAttemptsRef.current = 0;
         
         // Authenticate with user ID
         ws.send(JSON.stringify({
@@ -39,23 +41,6 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
         try {
           const data = JSON.parse(event.data);
           console.log('WebSocket message received:', data);
-          
-          if (data.type === 'auth_success') {
-            console.log('WebSocket authentication successful');
-          } else if (data.type === 'new_message') {
-            // Invalidate messages query to refresh chat
-            queryClient.invalidateQueries({ 
-              queryKey: ['privateMessages', userId, data.message.fromUser.weyId] 
-            });
-            queryClient.invalidateQueries({ 
-              queryKey: ['/api/chat/contacts', userId] 
-            });
-          } else if (data.type === 'new_global_message') {
-            // Invalidate global messages
-            queryClient.invalidateQueries({ 
-              queryKey: ['/api/chat/global'] 
-            });
-          }
           
           // Call custom onMessage handler if provided
           if (onMessage) {
@@ -70,12 +55,17 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
         console.log('WebSocket disconnected:', event.code, event.reason);
         setIsConnected(false);
         
-        // Attempt to reconnect after 3 seconds if not intentionally closed
-        if (event.code !== 1000 && userId) {
-          console.log('Attempting to reconnect WebSocket in 3 seconds...');
+        // Attempt to reconnect if not intentionally closed and under retry limit
+        if (event.code !== 1000 && userId && reconnectAttemptsRef.current < maxReconnectAttempts) {
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000); // Exponential backoff, max 30s
+          console.log(`Attempting to reconnect WebSocket in ${delay}ms... (attempt ${reconnectAttemptsRef.current + 1}/${maxReconnectAttempts})`);
+          
           reconnectTimeoutRef.current = setTimeout(() => {
+            reconnectAttemptsRef.current++;
             connect();
-          }, 3000);
+          }, delay);
+        } else if (reconnectAttemptsRef.current >= maxReconnectAttempts) {
+          setError('Failed to reconnect after multiple attempts');
         }
       };
 
@@ -90,9 +80,9 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
       console.error('Failed to create WebSocket connection:', error);
       setError('Failed to connect to real-time chat');
     }
-  };
+  }, [userId, onMessage]);
 
-  const disconnect = () => {
+  const disconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
     }
@@ -101,7 +91,18 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
       wsRef.current.close(1000, 'User disconnected');
       wsRef.current = null;
     }
-  };
+    
+    setIsConnected(false);
+    reconnectAttemptsRef.current = 0;
+  }, []);
+
+  const sendMessage = useCallback((data: any) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(data));
+    } else {
+      console.warn('WebSocket is not connected. Message not sent:', data);
+    }
+  }, []);
 
   useEffect(() => {
     if (userId) {
@@ -111,12 +112,20 @@ export function useWebSocket({ userId, onMessage }: WebSocketHookProps) {
     return () => {
       disconnect();
     };
-  }, [userId]);
+  }, [userId, connect, disconnect]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      disconnect();
+    };
+  }, [disconnect]);
 
   return {
     isConnected,
     error,
     connect,
-    disconnect
+    disconnect,
+    sendMessage
   };
 }

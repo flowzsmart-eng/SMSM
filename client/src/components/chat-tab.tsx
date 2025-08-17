@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,9 +11,9 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Users, MessageCircle, Send, Plus, ArrowLeft, UserPlus, Zap, UserCheck, UserX } from 'lucide-react';
+import { Users, MessageCircle, Send, Plus, ArrowLeft, UserPlus, Zap, UserCheck, UserX, Wifi, WifiOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useVisibility } from '@/hooks/use-visibility';
+import { useWebSocket } from '@/hooks/use-websocket';
 
 import { apiRequest } from '@/lib/queryClient';
 
@@ -104,71 +105,159 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const [newContactWeyId, setNewContactWeyId] = useState('');
   const [newContactName, setNewContactName] = useState('');
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
-  const [lastActivity, setLastActivity] = useState(Date.now());
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [privateMessages, setPrivateMessages] = useState<Message[]>([]);
+  const [globalMessages, setGlobalMessages] = useState<GlobalMessage[]>([]);
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const isPageVisible = useVisibility();
 
-  
-
-  // Update activity timestamp when user interacts
-  const updateActivity = () => {
-    setLastActivity(Date.now());
-  };
-
-  // Check if user has been inactive for more than 5 minutes
-  const isInactive = Date.now() - lastActivity > 5 * 60 * 1000;
-
-  // Mock user object for demonstration purposes, replace with actual auth context
-  const user = { id: userId, fullName: userName, weyId: userWeyId };
-
-  // Fetch contacts with optimized polling
-  const { data: contacts = [], refetch: refetchContacts } = useQuery<Contact[]>({
-    queryKey: ['/api/chat/contacts', userId],
-    queryFn: async () => {
-      const res = await apiRequest('GET', `/api/chat/contacts/${userId}`);
-      if (!res.ok) throw new Error('Failed to fetch contacts');
-      return res.json();
-    },
-    enabled: !!userId,
-    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
-    staleTime: 20000, // Consider data fresh for 20 seconds
-    gcTime: 60000, // Keep in cache for 60 seconds
-  });
-
-  // Fetch private messages for selected contact with smart polling
-  const {
-    data: privateMessages = [],
-    refetch: refetchPrivateMessages
-  } = useQuery({
-    queryKey: ['privateMessages', userId, selectedContact?.contactWeyId],
-    queryFn: async () => {
-      if (!selectedContact?.contactWeyId) return [];
-      const response = await apiRequest('GET', `/api/chat/messages/${userId}/${selectedContact.contactWeyId}`);
-      if (!response.ok) {
-        throw new Error('Gagal mengambil pesan');
+  // WebSocket connection
+  const { isConnected, sendMessage: sendWsMessage } = useWebSocket({
+    userId,
+    onMessage: (data) => {
+      console.log('WebSocket message received:', data);
+      
+      switch (data.type) {
+        case 'auth_success':
+          console.log('WebSocket authenticated successfully');
+          break;
+          
+        case 'new_message':
+          // Add new message to chat
+          if (selectedContact?.contactWeyId === data.message.fromUser.weyId) {
+            setPrivateMessages(prev => [...prev, {
+              ...data.message,
+              isFromCurrentUser: false
+            }]);
+          }
+          
+          // Show notification
+          toast({
+            title: '💬 Pesan Baru',
+            description: `Dari ${data.message.fromUser.fullName}`,
+          });
+          break;
+          
+        case 'new_global_message':
+          // Add new global message
+          setGlobalMessages(prev => [...prev, data.message]);
+          break;
+          
+        case 'friend_request':
+          // Add new friend request
+          setFriendRequests(prev => [...prev, data.request]);
+          toast({
+            title: '👋 Permintaan Pertemanan',
+            description: `Dari ${data.request.fromUser.fullName}`,
+          });
+          break;
+          
+        case 'friend_request_response':
+          // Remove from friend requests and show notification
+          toast({
+            title: data.response === 'accepted' ? '✅ Diterima' : '❌ Ditolak',
+            description: data.message,
+          });
+          break;
+          
+        case 'contacts_updated':
+          // Update contacts list
+          setContacts(data.contacts);
+          break;
+          
+        case 'message_sent':
+          // Add sent message to chat
+          if (selectedContact?.contactWeyId === data.message.toWeyId) {
+            setPrivateMessages(prev => [...prev, {
+              ...data.message,
+              isFromCurrentUser: true
+            }]);
+          }
+          break;
+          
+        case 'add_contact_success':
+          toast({
+            title: '✅ Berhasil',
+            description: data.message,
+          });
+          setIsAddContactOpen(false);
+          setNewContactWeyId('');
+          setNewContactName('');
+          break;
+          
+        case 'error':
+          toast({
+            title: '❌ Error',
+            description: data.message,
+          });
+          break;
       }
-      return response.json();
-    },
-    enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
-    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
-    staleTime: 10000, // Fresh for 10 seconds
-    gcTime: 30000, // Cache for 30 seconds
+    }
   });
 
-  // Fetch global messages with conditional polling
-  const { data: globalMessages = [], refetch: refetchGlobalMessages } = useQuery<GlobalMessage[]>({
-    queryKey: ['/api/chat/global'],
-    queryFn: async () => {
-      const res = await apiRequest('GET', '/api/chat/global');
-      if (!res.ok) throw new Error('Failed to fetch global messages');
-      return res.json();
-    },
-    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
-    staleTime: 15000, // Consider data fresh for 15 seconds
-    gcTime: 45000, // Keep in cache for 45 seconds
-  });
+  // Load initial data
+  useEffect(() => {
+    const loadInitialData = async () => {
+      try {
+        // Load contacts
+        const contactsRes = await apiRequest('GET', `/api/chat/contacts/${userId}`);
+        if (contactsRes.ok) {
+          const contactsData = await contactsRes.json();
+          setContacts(contactsData);
+        }
+
+        // Load friend requests
+        const requestsRes = await apiRequest('GET', `/api/chat/friend-requests/${userId}`);
+        if (requestsRes.ok) {
+          const requestsData = await requestsRes.json();
+          setFriendRequests(requestsData);
+        }
+
+        // Load global messages
+        const globalRes = await apiRequest('GET', '/api/chat/global');
+        if (globalRes.ok) {
+          const globalData = await globalRes.json();
+          setGlobalMessages(globalData);
+        }
+      } catch (error) {
+        console.error('Error loading initial data:', error);
+      }
+    };
+
+    if (userId) {
+      loadInitialData();
+    }
+  }, [userId]);
+
+  // Load private messages when contact is selected
+  useEffect(() => {
+    const loadPrivateMessages = async () => {
+      if (!selectedContact) {
+        setPrivateMessages([]);
+        return;
+      }
+
+      try {
+        const messagesRes = await apiRequest('GET', `/api/chat/messages/${userId}/${selectedContact.contactWeyId}`);
+        if (messagesRes.ok) {
+          const messagesData = await messagesRes.json();
+          setPrivateMessages(messagesData);
+          
+          // Mark messages as read
+          sendWsMessage({
+            type: 'mark_messages_read',
+            contactWeyId: selectedContact.contactWeyId
+          });
+        }
+      } catch (error) {
+        console.error('Error loading private messages:', error);
+      }
+    };
+
+    loadPrivateMessages();
+  }, [selectedContact, userId, sendWsMessage]);
 
   // Auto scroll to bottom
   const scrollToBottom = () => {
@@ -177,161 +266,52 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   useEffect(() => {
     scrollToBottom();
-  }, [selectedContact, activeChat === 'global' ? globalMessages : privateMessages]); // Re-scroll when messages change
-
-  // Fetch friend requests with reduced polling
-  const { data: friendRequests = [], refetch: refetchFriendRequests } = useQuery<FriendRequest[]>({
-    queryKey: ['/api/chat/friend-requests', userId],
-    queryFn: async () => {
-      const res = await apiRequest('GET', `/api/chat/friend-requests/${userId}`);
-      if (!res.ok) throw new Error('Failed to fetch friend requests');
-      return res.json();
-    },
-    enabled: !!userId,
-    refetchInterval: (isPageVisible && !isInactive) ? 60000 : false, // Stop polling when inactive
-    staleTime: 45000, // Consider fresh for 45 seconds
-    gcTime: 120000, // Keep in cache for 2 minutes
-  });
-
-  // Add contact mutation
-  const addContactMutation = useMutation({
-    mutationFn: async (data: { contactWeyId: string; contactName: string }) => {
-      const response = await apiRequest('POST', `/api/chat/contacts/${userId}`, {
-        toWeyId: data.contactWeyId,
-        message: `Halo! Saya ${userName}, mari berteman!`
-      });
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Gagal menambahkan kontak');
-      }
-      return response.json();
-    },
-    onSuccess: () => {
-      refetchContacts();
-      setNewContactWeyId('');
-      setNewContactName('');
-      setIsAddContactOpen(false);
-      toast({
-        title: '✅ Berhasil',
-        description: 'Permintaan pertemanan terkirim',
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: '❌ Gagal',
-        description: error.message || 'Wey ID tidak ditemukan atau sudah ada',
-      });
-    },
-  });
-
-  // Send private message mutation
-  const sendPrivateMessageMutation = useMutation({
-    mutationFn: async (data: { toWeyId: string; content: string; messageType: 'text' | 'ping' }) => {
-      const response = await apiRequest('POST', `/api/chat/messages/${userId}`, data);
-      if (!response.ok) {
-        throw new Error('Gagal mengirim pesan');
-      }
-      return response.json();
-    },
-    onSuccess: (data) => {
-      console.log('Private message sent successfully:', data);
-      refetchPrivateMessages();
-      refetchContacts(); // To update unread counts
-      setMessageInput('');
-    },
-    onError: (error) => {
-      console.error('Private message send error:', error);
-      toast({
-        title: '❌ Gagal',
-        description: 'Pesan tidak terkirim',
-      });
-    },
-  });
-
-  // Send global message mutation
-  const sendGlobalMessageMutation = useMutation({
-    mutationFn: async (data: { content: string }) => {
-      const response = await apiRequest('POST', `/api/chat/global/${userId}`, data);
-      if (!response.ok) {
-        throw new Error('Gagal mengirim pesan global');
-      }
-      return response.json();
-    },
-    onSuccess: () => {
-      refetchGlobalMessages();
-      setMessageInput('');
-    },
-    onError: () => {
-      toast({
-        title: '❌ Gagal',
-        description: 'Pesan global tidak terkirim',
-      });
-    },
-  });
-
-  // Respond to friend request mutation
-  const respondToFriendRequestMutation = useMutation({
-    mutationFn: async (data: { requestId: string; response: 'accepted' | 'rejected' }) => {
-      const response = await apiRequest('PUT', `/api/chat/friend-requests/${data.requestId}`, { 
-        response: data.response,
-        userId: userId 
-      });
-      if (!response.ok) {
-        throw new Error(`Gagal ${data.response === 'accepted' ? 'menerima' : 'menolak'} permintaan`);
-      }
-      return response.json();
-    },
-    onSuccess: (data) => {
-      refetchFriendRequests();
-      refetchContacts(); // Refresh contacts to include newly accepted friends
-      toast({
-        title: '✅ Sukses',
-        description: data.message,
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: '❌ Gagal',
-        description: error.message,
-      });
-    },
-  });
+  }, [privateMessages, globalMessages]);
 
   const handleSendMessage = (messageType: 'text' | 'ping' = 'text') => {
     if (!messageInput.trim() && messageType === 'text') return;
 
-    updateActivity(); // Track user activity
-
-    console.log('handleSendMessage called:', { messageType, messageInput, activeChat, selectedContact });
+    const content = messageType === 'ping' ? '⚡ WEY!' : messageInput;
 
     if (activeChat === 'global') {
-      sendGlobalMessageMutation.mutate({
-        content: messageType === 'ping' ? '⚡ WEY!' : messageInput,
+      sendWsMessage({
+        type: 'send_global_message',
+        messageData: { content }
       });
     } else if (selectedContact) {
-      console.log('Sending private message to:', selectedContact.contactWeyId);
-      sendPrivateMessageMutation.mutate({
-        toWeyId: selectedContact.contactWeyId,
-        content: messageType === 'ping' ? '⚡ WEY!' : messageInput,
-        messageType,
+      sendWsMessage({
+        type: 'send_message',
+        messageData: {
+          toWeyId: selectedContact.contactWeyId,
+          content,
+          messageType
+        }
       });
-    } else {
-      console.log('No contact selected for private message');
     }
+
+    setMessageInput('');
   };
 
   const handleAddContact = () => {
     if (!newContactWeyId.trim() || !newContactName.trim()) return;
 
-    updateActivity(); // Track user activity
-
-    addContactMutation.mutate({
-      contactWeyId: newContactWeyId.toUpperCase(),
-      contactName: newContactName,
+    sendWsMessage({
+      type: 'add_contact',
+      toWeyId: newContactWeyId.toUpperCase(),
+      message: `Halo! Saya ${userName}, mari berteman!`
     });
   };
 
+  const handleFriendRequestResponse = (requestId: string, response: 'accepted' | 'rejected') => {
+    sendWsMessage({
+      type: 'respond_friend_request',
+      requestId,
+      response
+    });
 
+    // Remove from local state
+    setFriendRequests(prev => prev.filter(req => req.id !== requestId));
+  };
 
   // Main chat interface
   return (
@@ -340,12 +320,22 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       <div className="p-4 border-b bg-green-50">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-green-800">💬 Wey Chat</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-green-800">💬 Wey Chat</h2>
+              {isConnected ? (
+                <Wifi className="h-4 w-4 text-green-600" />
+              ) : (
+                <WifiOff className="h-4 w-4 text-red-600" />
+              )}
+            </div>
             <p className="text-sm text-green-600">Wey ID Anda: <span className="font-mono font-bold">{userWeyId}</span></p>
+            <p className="text-xs text-gray-500">
+              Status: {isConnected ? 'Terhubung' : 'Tidak terhubung'}
+            </p>
           </div>
           <Dialog open={isAddContactOpen} onOpenChange={setIsAddContactOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="bg-green-600 hover:bg-green-700">
+              <Button size="sm" className="bg-green-600 hover:bg-green-700" disabled={!isConnected}>
                 <UserPlus className="h-4 w-4 mr-2" />
                 Tambah Teman
               </Button>
@@ -378,9 +368,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                 <Button
                   onClick={handleAddContact}
                   className="w-full"
-                  disabled={addContactMutation.isPending}
+                  disabled={!isConnected}
                 >
-                  {addContactMutation.isPending ? 'Mengirim...' : 'Kirim Permintaan Teman'}
+                  Kirim Permintaan Teman
                 </Button>
               </div>
             </DialogContent>
@@ -406,21 +396,17 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      onClick={() => respondToFriendRequestMutation.mutate({
-                        requestId: request.id,
-                        response: 'accepted'
-                      })}
+                      onClick={() => handleFriendRequestResponse(request.id, 'accepted')}
                       className="bg-green-600 hover:bg-green-700"
+                      disabled={!isConnected}
                     >
                       Terima
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => respondToFriendRequestMutation.mutate({
-                        requestId: request.id,
-                        response: 'rejected'
-                      })}
+                      onClick={() => handleFriendRequestResponse(request.id, 'rejected')}
+                      disabled={!isConnected}
                     >
                       Tolak
                     </Button>
@@ -493,7 +479,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
           </TabsContent>
 
           <TabsContent value="global" className="flex-1 flex flex-col">
-            {/* Global Chat Messages - WhatsApp style with history above */}
+            {/* Global Chat Messages */}
             <ScrollArea className="flex-1 p-4">
               <div className="space-y-3 flex flex-col-reverse">
                 <div ref={messagesEndRef} />
@@ -531,11 +517,12 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                   onChange={(e) => setMessageInput(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                   className="flex-1"
+                  disabled={!isConnected}
                 />
-                <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
+                <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm" disabled={!isConnected}>
                   <Zap className="h-4 w-4" />
                 </Button>
-                <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
+                <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim() || !isConnected}>
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
@@ -561,7 +548,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
             </div>
           </div>
 
-          {/* Private Messages - WhatsApp style with history above */}
+          {/* Private Messages */}
           <ScrollArea className="flex-1 p-4">
             <div className="space-y-3 flex flex-col-reverse">
               <div ref={messagesEndRef} />
@@ -594,11 +581,12 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                 onChange={(e) => setMessageInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                 className="flex-1"
+                disabled={!isConnected}
               />
-              <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
+              <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm" disabled={!isConnected}>
                 <Zap className="h-4 w-4" />
               </Button>
-              <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
+              <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim() || !isConnected}>
                 <Send className="h-4 w-4" />
               </Button>
             </div>
