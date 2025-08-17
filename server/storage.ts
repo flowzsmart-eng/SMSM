@@ -1,7 +1,7 @@
-import { 
-  type User, 
-  type InsertUser, 
-  type Transaction, 
+import {
+  type User,
+  type InsertUser,
+  type Transaction,
   type InsertTransaction,
   type Contact,
   type InsertContact,
@@ -46,12 +46,12 @@ export interface IStorage {
   markMessagesAsRead(userId: string, contactWeyId: string): Promise<void>;
   getGlobalChatMessages(limit?: number): Promise<any[]>;
   sendGlobalMessage(userId: string, data: InsertGlobalChat): Promise<GlobalChat>;
-  
+
   // Friend request methods
   sendFriendRequest(fromUserId: string, toWeyId: string, message: string): Promise<FriendRequest>;
   getFriendRequests(userId: string): Promise<any[]>;
   respondToFriendRequest(requestId: string, userId: string, response: string): Promise<FriendRequest>;
-  
+
   // User status methods
   updateUserStatus(userId: string, isOnline: boolean): Promise<void>;
   getUserStatus(weyId: string): Promise<UserStatus | null>;
@@ -155,8 +155,8 @@ export class MemoryStorage implements IStorage {
     return this.transactions
       .filter(t => {
         const transactionDate = new Date(t.date);
-        return t.userId === userId && 
-               transactionDate >= startDate && 
+        return t.userId === userId &&
+               transactionDate >= startDate &&
                transactionDate <= endDate;
       })
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -195,7 +195,8 @@ export class MemoryStorage implements IStorage {
 
     for (let i = 0; i < weekCount; i++) {
       const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - (now.getDay() === 0 ? 6 : now.getDay() - 1) - (i * 7));
+      weekStart.setDate(now.getDay() === 0 ? now.getDate() - 6 : now.getDate() - (now.getDay() - 1));
+      weekStart.setDate(weekStart.getDate() - (i * 7));
       weekStart.setHours(0, 0, 0, 0);
 
       const weekEnd = new Date(weekStart);
@@ -214,8 +215,8 @@ export class MemoryStorage implements IStorage {
 
       const balance = income - expense;
 
-      const weekLabel = i === 0 ? 'Minggu Ini' : 
-                      i === 1 ? 'Minggu Lalu' : 
+      const weekLabel = i === 0 ? 'Minggu Ini' :
+                      i === 1 ? 'Minggu Lalu' :
                       `${i + 1} Minggu Lalu`;
 
       stats.push({
@@ -238,16 +239,16 @@ export class MemoryStorage implements IStorage {
     return await Promise.all(userContacts.map(async contact => {
       const contactUser = await this.getUserByWeyId(contact.contactWeyId);
       const lastMessage = this.chatMessages
-        .filter(msg => 
+        .filter(msg =>
           (msg.fromUserId === userId && msg.toWeyId === contact.contactWeyId) ||
           (msg.toWeyId === userId && msg.fromUserId === contactUser?.id)
         )
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
 
       const unreadCount = this.chatMessages
-        .filter(msg => 
-          msg.fromUserId === contactUser?.id && 
-          msg.toWeyId === userId && 
+        .filter(msg =>
+          msg.fromUserId === contactUser?.id &&
+          msg.toWeyId === userId &&
           !msg.isRead
         ).length;
 
@@ -320,9 +321,9 @@ export class MemoryStorage implements IStorage {
     if (!contactUser) return;
 
     this.chatMessages
-      .filter(msg => 
-        msg.fromUserId === contactUser.id && 
-        msg.toWeyId === userId && 
+      .filter(msg =>
+        msg.fromUserId === contactUser.id &&
+        msg.toWeyId === userId &&
         !msg.isRead
       )
       .forEach(msg => {
@@ -418,12 +419,14 @@ export class MemoryStorage implements IStorage {
   }
 
   async respondToFriendRequest(requestId: string, userId: string, response: string): Promise<FriendRequest> {
-    const request = this.friendRequests.find(
-      req => req.id === requestId && req.toUserId === userId && req.status === 'pending'
-    );
-    
+    const request = this.friendRequests.find(req => req.id === requestId);
     if (!request) {
       throw new Error('Friend request not found');
+    }
+
+    // Verify that the user is authorized to respond to this request
+    if (request.toUserId !== userId) {
+      throw new Error('Unauthorized to respond to this request');
     }
 
     request.status = response as 'accepted' | 'rejected';
@@ -433,21 +436,29 @@ export class MemoryStorage implements IStorage {
     if (response === 'accepted') {
       const fromUser = await this.getUserById(request.fromUserId);
       const toUser = await this.getUserById(userId);
-      
+
       if (fromUser && toUser) {
         // Add contact for requester
-        await this.addContact(request.fromUserId, {
+        const requesterContact: Contact = {
+          id: nanoid(),
+          userId: request.fromUserId,
           contactWeyId: toUser.weyId,
           contactName: toUser.fullName,
-          status: 'accepted'
-        });
+          status: 'accepted',
+          createdAt: new Date(),
+        };
+        this.contacts.push(requesterContact);
 
         // Add contact for accepter
-        await this.addContact(userId, {
+        const accepterContact: Contact = {
+          id: nanoid(),
+          userId: userId,
           contactWeyId: fromUser.weyId,
           contactName: fromUser.fullName,
-          status: 'accepted'
-        });
+          status: 'accepted',
+          createdAt: new Date(),
+        };
+        this.contacts.push(accepterContact);
       }
     }
 
@@ -457,7 +468,7 @@ export class MemoryStorage implements IStorage {
   // User status methods
   async updateUserStatus(userId: string, isOnline: boolean): Promise<void> {
     const existingStatus = this.userStatuses.find(status => status.userId === userId);
-    
+
     if (existingStatus) {
       existingStatus.isOnline = isOnline;
       existingStatus.lastSeen = new Date();
