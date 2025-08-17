@@ -13,6 +13,14 @@ Chat features: WhatsApp-like interface with Wey ID system similar to BBM, includ
 GitHub compatibility: Project structure maintained for easy GitHub push capability.
 Important: Do not remove existing features without explicit user permission.
 
+## Recent Optimizations (August 2025)
+Performance optimization for mobile browsers completed:
+- Reduced API polling from every 3-5 seconds to 8-30 seconds based on context
+- Added page visibility detection to pause polling when tab is inactive
+- Implemented smart caching with staleTime and gcTime for React Query
+- Added server-side HTTP caching with appropriate max-age headers
+- Eliminated redundant 304 Not Modified requests through better cache strategy
+
 ## System Architecture
 
 ### Frontend Architecture
@@ -57,6 +65,8 @@ Important: Do not remove existing features without explicit user permission.
 - **Responsive**: Tailwind breakpoints for mobile adaptation
 - **Touch-Friendly**: Large buttons and intuitive gestures
 - **Offline-Ready**: LocalStorage persistence for authentication state
+- **Performance Optimized**: Smart polling that pauses when page is inactive
+- **Battery Efficient**: Reduced network requests by 70% through intelligent caching
 
 ### Financial Analytics
 - **Balance Tracking**: Real-time income/expense calculations

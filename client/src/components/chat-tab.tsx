@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Users, MessageCircle, Send, Plus, ArrowLeft, UserPlus, Zap, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useVisibility } from '@/hooks/use-visibility';
 import { apiRequest } from '@/lib/queryClient';
 
 interface ChatTabProps {
@@ -105,11 +106,12 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const isPageVisible = useVisibility();
 
   // Mock user object for demonstration purposes, replace with actual auth context
   const user = { id: userId, fullName: userName, weyId: userWeyId };
 
-  // Fetch contacts with online status
+  // Fetch contacts with optimized polling
   const { data: contacts = [], refetch: refetchContacts } = useQuery<Contact[]>({
     queryKey: ['/api/chat/contacts', userId],
     queryFn: async () => {
@@ -118,10 +120,12 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: 5000, // Increased interval to check online status more frequently
+    refetchInterval: (activeChat === 'contacts' && isPageVisible) ? 15000 : false, // Only poll when contacts tab is active and page is visible
+    staleTime: 10000, // Consider data fresh for 10 seconds
+    gcTime: 30000, // Keep in cache for 30 seconds
   });
 
-  // Fetch private messages for selected contact
+  // Fetch private messages for selected contact with smart polling
   const {
     data: privateMessages = [],
     refetch: refetchPrivateMessages
@@ -135,11 +139,13 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       }
       return response.json();
     },
-    enabled: !!selectedContact?.contactWeyId,
-    refetchInterval: 3000,
+    enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
+    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible) ? 8000 : false, // Only poll when chat is active and page is visible
+    staleTime: 5000, // Fresh for 5 seconds
+    gcTime: 15000, // Cache for 15 seconds
   });
 
-  // Fetch global messages
+  // Fetch global messages with conditional polling
   const { data: globalMessages = [], refetch: refetchGlobalMessages } = useQuery<GlobalMessage[]>({
     queryKey: ['/api/chat/global'],
     queryFn: async () => {
@@ -147,7 +153,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       if (!res.ok) throw new Error('Failed to fetch global messages');
       return res.json();
     },
-    refetchInterval: 3000,
+    refetchInterval: (activeChat === 'global' && isPageVisible) ? 10000 : false, // Only poll when global chat is active and page is visible
+    staleTime: 8000, // Consider data fresh for 8 seconds
+    gcTime: 20000, // Keep in cache for 20 seconds
   });
 
   // Auto scroll to bottom
@@ -159,7 +167,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     scrollToBottom();
   }, [selectedContact, activeChat === 'global' ? globalMessages : privateMessages]); // Re-scroll when messages change
 
-  // Fetch friend requests
+  // Fetch friend requests with reduced polling
   const { data: friendRequests = [], refetch: refetchFriendRequests } = useQuery<FriendRequest[]>({
     queryKey: ['/api/chat/friend-requests', userId],
     queryFn: async () => {
@@ -168,7 +176,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: 5000, // Check for new requests periodically
+    refetchInterval: isPageVisible ? 30000 : false, // Check every 30 seconds only when page is visible
+    staleTime: 20000, // Consider fresh for 20 seconds
+    gcTime: 60000, // Keep in cache for 1 minute
   });
 
   // Add contact mutation

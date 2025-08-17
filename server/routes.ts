@@ -204,6 +204,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId } = req.params;
       const contacts = await storage.getUserContacts(userId);
+      // Cache contacts for 10 seconds
+      res.set('Cache-Control', 'public, max-age=10');
       res.json(contacts);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil kontak" });
@@ -243,6 +245,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { userId, contactWeyId } = req.params;
       const messages = await storage.getChatMessages(userId, contactWeyId);
+      // Cache messages for 5 seconds
+      res.set('Cache-Control', 'public, max-age=5');
       res.json(messages);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil pesan" });
@@ -277,11 +281,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Friend request routes
+  // Friend request routes with caching
   app.get("/api/chat/friend-requests/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
       const requests = await storage.getFriendRequests(userId);
+      // Cache friend requests for 20 seconds
+      res.set('Cache-Control', 'public, max-age=20');
       res.json(requests);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil permintaan pertemanan" });
@@ -335,10 +341,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Global Chat routes
+  // Global Chat routes with caching
   app.get("/api/chat/global", async (req, res) => {
     try {
       const messages = await storage.getGlobalChatMessages();
+      // Cache for 8 seconds to reduce redundant requests
+      res.set('Cache-Control', 'public, max-age=8');
       res.json(messages);
     } catch (error) {
       res.status(500).json({ message: "Gagal mengambil pesan global" });
