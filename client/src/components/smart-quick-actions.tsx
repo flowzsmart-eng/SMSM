@@ -39,7 +39,6 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState<string>("");
-  const [showEditDialog, setShowEditDialog] = useState(false);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<QuickActionTemplate | null>(null);
@@ -47,22 +46,12 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
   
   // Attractive emoji options for user selection
   const emojiOptions = [
-    // Food & Drinks
-    '🍔', '🍕', '🌮', '🍜', '🍱', '🥗', '🍰', '🧁', '☕', '🥤', '🍦', '🥙', '🍣', '🥪', '🍟', '🌭', '🥐', '🍪', '🧀', '🥩',
-    // Transport
-    '🚗', '🚌', '🚊', '🚲', '🛵', '✈️', '🚕', '🚇', '🚢', '🚁', '🛺', '🛻', '🚜', '🏍️', '🚠', '🚖', '🚒', '🚑', '🚓', '🚐',
-    // Shopping & Items
-    '🛍️', '👕', '👟', '💄', '📱', '💻', '🎮', '📚', '🏠', '⚡', '🛒', '💳', '🎒', '👜', '💍', '⌚', '🕶️', '🧳', '👗', '👠',
-    // Entertainment & Activities
-    '🎬', '🎵', '🎨', '🎪', '🎯', '🎲', '🎸', '🎹', '🎺', '🎤', '🎭', '🎫', '🎳', '🎮', '🎲', '🎯', '🎨', '🎪', '🎡', '🎢',
-    // Work & Money
-    '💼', '💰', '📈', '🏆', '🎁', '💎', '🔧', '🏢', '💡', '⭐', '📊', '💸', '💵', '💴', '💶', '💷', '🏦', '📝', '📋', '💼',
-    // Special & Fun
-    '❤️', '🌟', '🎯', '🔥', '💪', '🚀', '🌈', '🎊', '🎉', '✨', '💫', '🌺', '🌸', '🌼', '🌻', '🌹', '💝', '🎀', '🦄', '🍀',
-    // Health & Beauty
-    '💊', '🏥', '💅', '💆', '💇', '🧴', '🧼', '🪥', '🧽', '🚿', '🛁', '🧖', '💆‍♀️', '💇‍♀️', '🧘', '🏃', '⛹️', '🤸', '🧗', '🏊',
-    // Education & Skills
-    '📖', '📝', '🎓', '📚', '✏️', '🖊️', '📐', '📏', '🖇️', '📎', '📌', '📍', '🔍', '💡', '🧠', '📊', '📈', '📉', '📋', '📁'
+    '🍔', '🍕', '🌮', '🍜', '🍱', '🥗', '🍰', '🧁', '☕', '🥤', '🍦', '🥙', '🍣', '🥪', '🍟', '🌭',
+    '🚗', '🚌', '🚊', '🚲', '🛵', '✈️', '🚕', '🚇', '🚢', '🚁', '🛺', '🛻', '🚜', '🏍️', '🚠', '🚖',
+    '🛍️', '👕', '👟', '💄', '📱', '💻', '🎮', '📚', '🏠', '⚡', '🛒', '💳', '🎒', '👜', '💍', '⌚',
+    '🎬', '🎵', '🎨', '🎪', '🎯', '🎲', '🎸', '🎹', '🎺', '🎤', '🎭', '🎫', '🎳', '🎮', '🎲', '🎯',
+    '💼', '💰', '📈', '🏆', '🎁', '💎', '🔧', '🏢', '💡', '⭐', '📊', '💸', '💵', '💴', '💶', '💷',
+    '❤️', '🌟', '🎯', '🔥', '💪', '🚀', '🌈', '🎊', '🎉', '✨', '💫', '🌺', '🌸', '🌼', '🌻', '🌹'
   ];
 
   // Form state for new template
@@ -131,9 +120,8 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
     },
   });
 
-  // Create default templates - no name field, only category for database sync
+  // Create default templates
   const getDefaultTemplates = (): QuickActionTemplate[] => [
-    // Default expense templates
     { 
       id: 'food', 
       emoji: '🍔', 
@@ -157,18 +145,6 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
       isCustom: true
     },
     { 
-      id: 'coffee', 
-      emoji: '☕', 
-      name: '', 
-      amount: 12000, 
-      category: 'food', 
-      type: 'expense',
-      description: 'Minuman',
-      isEditable: true,
-      isCustom: true
-    },
-    // Default income templates
-    { 
       id: 'salary', 
       emoji: '💼', 
       name: '', 
@@ -183,13 +159,9 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
 
   // Smart templates that learn from user behavior
   const getSmartTemplates = (): QuickActionTemplate[] => {
-    if (!averages || averages.length === 0) {
-      return [...getDefaultTemplates(), ...customTemplates];
-    }
-
     const templates: QuickActionTemplate[] = [];
     
-    // Map of category to emoji and display name (for UI only, not stored in database)
+    // Map of category to emoji and display name
     const categoryInfo: Record<string, { emoji: string; displayName: string }> = {
       food: { emoji: '🍔', displayName: 'Makanan' },
       transport: { emoji: '🚗', displayName: 'Transport' },
@@ -204,31 +176,41 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
       bonus: { emoji: '🎁', displayName: 'Bonus' },
     };
 
-    // Create templates from user's most used categories
-    const sortedAverages = averages
-      .filter(avg => avg.transactionCount >= 2) // Only show categories used at least twice
-      .sort((a, b) => b.transactionCount - a.transactionCount)
-      .slice(0, 6); // Limit to 6 most used
-
-    sortedAverages.forEach(avg => {
-      const info = categoryInfo[avg.category] || { emoji: '📦', displayName: avg.category };
-      templates.push({
-        id: `smart_${avg.type}_${avg.category}`,
-        emoji: info.emoji,
-        name: '',
-        amount: avg.averageAmount,
-        category: avg.category,
-        type: avg.type as 'income' | 'expense',
-        description: `${info.displayName} (${avg.transactionCount}x)`,
-        isEditable: true
-      });
-    });
-
-    // Add custom templates
+    // Add custom templates first
     templates.push(...customTemplates);
 
-    // If not enough smart templates, add some defaults
-    if (templates.length < 4) {
+    // Create templates from user's most used categories if available
+    if (averages && averages.length > 0) {
+      const sortedAverages = averages
+        .filter(avg => avg.transactionCount >= 2)
+        .sort((a, b) => b.transactionCount - a.transactionCount)
+        .slice(0, 4);
+
+      sortedAverages.forEach(avg => {
+        // Don't add if we already have a template for this category and type
+        const existingTemplate = templates.find(t => 
+          t.category === avg.category && t.type === avg.type
+        );
+        
+        if (!existingTemplate) {
+          const info = categoryInfo[avg.category] || { emoji: '📦', displayName: avg.category };
+          templates.push({
+            id: `smart_${avg.type}_${avg.category}`,
+            emoji: info.emoji,
+            name: '',
+            amount: Math.round(avg.averageAmount),
+            category: avg.category,
+            type: avg.type as 'income' | 'expense',
+            description: info.displayName,
+            isEditable: true,
+            isCustom: false
+          });
+        }
+      });
+    }
+
+    // If not enough templates, add some defaults
+    if (templates.length < 3) {
       const defaults = getDefaultTemplates();
       defaults.forEach(def => {
         if (!templates.find(t => t.category === def.category && t.type === def.type)) {
@@ -237,7 +219,7 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
       });
     }
 
-    return templates.slice(0, 10);
+    return templates.slice(0, 8);
   };
 
   const templates = getSmartTemplates();
@@ -256,30 +238,13 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
   };
 
   const handleTemplateClick = (template: QuickActionTemplate) => {
-    // Direct transaction without confirmation for quick action
     handleQuickTransaction(template);
   };
 
-  const handleEditStart = (template: QuickActionTemplate) => {
-    setSelectedTemplate(template);
+  const handleEditStart = (template: QuickActionTemplate, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingId(template.id);
     setEditAmount(template.amount.toString());
-    setShowEditDialog(true);
-  };
-
-  const handleDirectTransaction = () => {
-    if (selectedTemplate) {
-      handleQuickTransaction(selectedTemplate);
-    }
-    setShowEditDialog(false);
-    setSelectedTemplate(null);
-  };
-
-  const handleEditTransaction = () => {
-    if (selectedTemplate) {
-      setEditingId(selectedTemplate.id);
-      setEditAmount(selectedTemplate.amount.toString());
-    }
-    setShowEditDialog(false);
   };
 
   const handleEditConfirm = (template: QuickActionTemplate) => {
@@ -350,8 +315,6 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
     setShowDeleteDialog(false);
     setSelectedTemplate(null);
   };
-
-  
 
   const categoryOptions = [
     { value: 'food', label: 'Makanan & Minuman' },
@@ -458,17 +421,12 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                         onClick={() => handleTemplateClick(template)}
                       >
                         <div className="absolute top-1 right-1 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          {template.isEditable && (
-                            <span
-                              className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEditStart(template);
-                              }}
-                            >
-                              <Edit3 className="h-3 w-3" />
-                            </span>
-                          )}
+                          <span
+                            className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
+                            onClick={(e) => handleEditStart(template, e)}
+                          >
+                            <Edit3 className="h-3 w-3" />
+                          </span>
                           {template.isCustom && (
                             <span
                               className="h-6 w-6 p-1 cursor-pointer hover:bg-red-100 rounded flex items-center justify-center z-10 text-red-600"
@@ -556,17 +514,12 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                             +Rp {template.amount.toLocaleString('id-ID')}
                           </div>
                           <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            {template.isEditable && (
-                              <span
-                                className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleEditStart(template);
-                                }}
-                              >
-                                <Edit3 className="h-3 w-3" />
-                              </span>
-                            )}
+                            <span
+                              className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
+                              onClick={(e) => handleEditStart(template, e)}
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </span>
                             {template.isCustom && (
                               <span
                                 className="h-6 w-6 p-1 cursor-pointer hover:bg-red-100 rounded flex items-center justify-center z-10 text-red-600"
@@ -591,13 +544,11 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
           
           <div className="mt-4 p-3 bg-blue-50 rounded-xl">
             <div className="text-xs text-blue-700 text-center">
-              💡 Aksi cepat belajar dari kebiasaan transaksi Anda. Klik template untuk menjalankan transaksi, atau gunakan ikon edit (✏️) untuk mengubah nominal. Ikon sampah (🗑️) untuk menghapus template custom.
+              💡 Klik template untuk transaksi cepat. Hover dan klik ikon edit (✏️) untuk ubah nominal sebelum transaksi. Ikon sampah (🗑️) untuk hapus template custom.
             </div>
           </div>
         </CardContent>
       )}
-
-      
 
       {/* Dialog untuk menambah template baru */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
@@ -621,16 +572,6 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                     {emoji}
                   </button>
                 ))}
-              </div>
-              <div className="mt-2">
-                <Input
-                  value={newTemplate.emoji}
-                  onChange={(e) => setNewTemplate(prev => ({ ...prev, emoji: e.target.value }))}
-                  placeholder="🍔 atau ketik emoji custom"
-                  maxLength={4}
-                  className="text-center text-xl"
-                />
-                <p className="text-xs text-gray-500 mt-1">Pilih dari daftar atau ketik emoji sendiri</p>
               </div>
             </div>
             
@@ -677,7 +618,7 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium">Deskripsi (opsional)</label>
+              <label className="text-sm font-medium">Deskripsi</label>
               <Input
                 value={newTemplate.description}
                 onChange={(e) => setNewTemplate(prev => ({ ...prev, description: e.target.value }))}
