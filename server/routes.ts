@@ -262,24 +262,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Sending message:', { userId, data });
       const message = await storage.sendMessage(userId, data);
       console.log('Message sent:', message);
-      
-      // Send real-time notification to recipient
+
+      // Placeholder for potential real-time notification logic if needed later without WebSocket
       const recipientUser = await storage.getUserByWeyId(data.toWeyId);
-      if (recipientUser && (global as any).sendRealtimeNotification) {
-        const senderUser = await storage.getUserById(userId);
-        (global as any).sendRealtimeNotification(recipientUser.id, {
-          type: 'new_message',
-          message: {
-            ...message,
-            fromUser: {
-              id: userId,
-              weyId: senderUser?.weyId,
-              fullName: senderUser?.fullName
-            }
-          }
-        });
+      if (recipientUser) {
+         // Logic to push notification through other means if necessary
       }
-      
+
       res.json(message);
     } catch (error) {
       console.error('Message send error:', error);
@@ -378,15 +367,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = insertGlobalChatSchema.parse(req.body);
 
       const message = await storage.sendGlobalMessage(userId, data);
-      
-      // Broadcast global message to all connected users
+
+      // Placeholder for potential real-time broadcast logic if needed later without WebSocket
       if ((global as any).broadcastToAll) {
-        (global as any).broadcastToAll({
-          type: 'new_global_message',
-          message: message
-        });
+        // Logic to broadcast global message through other means if necessary
       }
-      
+
       res.json(message);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -397,66 +383,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
-  
-  // WebSocket Server untuk real-time chat
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
-  
-  // Store user connections
-  const userConnections = new Map<string, WebSocket>();
-  
-  wss.on('connection', (ws: WebSocket, req) => {
-    console.log('WebSocket connection established');
-    
-    ws.on('message', (data) => {
-      try {
-        const message = JSON.parse(data.toString());
-        
-        if (message.type === 'auth') {
-          // Store user connection with their ID
-          userConnections.set(message.userId, ws);
-          console.log(`User ${message.userId} connected to WebSocket`);
-          
-          ws.send(JSON.stringify({
-            type: 'auth_success',
-            message: 'Connected to real-time chat'
-          }));
-        }
-      } catch (error) {
-        console.error('WebSocket message error:', error);
-      }
-    });
-    
-    ws.on('close', () => {
-      // Remove user connection when they disconnect
-      userConnections.forEach((socket, userId) => {
-        if (socket === ws) {
-          userConnections.delete(userId);
-          console.log(`User ${userId} disconnected from WebSocket`);
-        }
-      });
-    });
-    
-    ws.on('error', (error) => {
-      console.error('WebSocket error:', error);
-    });
-  });
-  
-  // Function to send real-time notifications
-  (global as any).sendRealtimeNotification = (userId: string, notification: any) => {
-    const userSocket = userConnections.get(userId);
-    if (userSocket && userSocket.readyState === WebSocket.OPEN) {
-      userSocket.send(JSON.stringify(notification));
-    }
-  };
-  
-  // Function to notify all connected users
-  (global as any).broadcastToAll = (notification: any) => {
-    userConnections.forEach((socket, userId) => {
-      if (socket.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify(notification));
-      }
-    });
-  };
-  
+
+  // WebSocket Server for real-time chat - REMOVED
+
   return httpServer;
 }
