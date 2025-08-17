@@ -379,16 +379,18 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
               <h6 className="text-sm font-medium text-gray-700 mb-3 flex items-center">
                 <span className="text-lg mr-2">📉</span>Pengeluaran Cepat
               </h6>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {expenseTemplates.map((template) => (
-                  <div key={template.id} className="relative">
+                  <div key={template.id}>
                     {editingId === template.id ? (
-                      <div className="p-3 border border-blue-300 rounded-xl bg-blue-50">
-                        <div className="text-center mb-2">
-                          <div className="text-2xl mb-1">{template.emoji}</div>
-                          <div className="text-sm font-medium">{template.description}</div>
+                      <div className="p-3 border border-red-300 rounded-xl bg-red-50">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center space-x-3">
+                            <span className="text-2xl">{template.emoji}</span>
+                            <span className="font-medium">{template.description}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center space-x-1">
+                        <div className="flex items-center space-x-2">
                           <Input
                             type="number"
                             value={editAmount}
@@ -417,33 +419,40 @@ export default function SmartQuickActions({ userId }: SmartQuickActionsProps) {
                       </div>
                     ) : (
                       <div 
-                        className="relative p-4 h-auto w-full flex flex-col items-center space-y-2 border border-gray-200 rounded-lg hover:bg-red-50 transition-colors hover:border-red-300 group cursor-pointer"
+                        className="relative p-4 h-auto w-full flex items-center justify-between border border-gray-200 rounded-lg hover:bg-red-50 transition-colors hover:border-red-300 group cursor-pointer"
                         onClick={() => handleTemplateClick(template)}
                       >
-                        <div className="absolute top-1 right-1 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span
-                            className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
-                            onClick={(e) => handleEditStart(template, e)}
-                          >
-                            <Edit3 className="h-3 w-3" />
-                          </span>
-                          {template.isCustom && (
-                            <span
-                              className="h-6 w-6 p-1 cursor-pointer hover:bg-red-100 rounded flex items-center justify-center z-10 text-red-600"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedTemplate(template);
-                                setShowDeleteDialog(true);
-                              }}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </span>
-                          )}
+                        <div className="flex items-center space-x-3">
+                          <span className="text-3xl">{template.emoji}</span>
+                          <div className="text-left">
+                            <div className="text-sm font-medium text-gray-800">{template.description}</div>
+                            <div className="text-xs text-gray-500">Kategori: {template.category}</div>
+                          </div>
                         </div>
-                        <div className="text-3xl">{template.emoji}</div>
-                        <div className="text-sm font-medium text-gray-800">{template.description}</div>
-                        <div className="text-xs text-red-600">
-                          -Rp {template.amount.toLocaleString('id-ID')}
+                        <div className="flex items-center space-x-2">
+                          <div className="text-sm font-bold text-red-600">
+                            -Rp {template.amount.toLocaleString('id-ID')}
+                          </div>
+                          <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span
+                              className="h-6 w-6 p-1 cursor-pointer hover:bg-gray-100 rounded flex items-center justify-center z-10"
+                              onClick={(e) => handleEditStart(template, e)}
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </span>
+                            {template.isCustom && (
+                              <span
+                                className="h-6 w-6 p-1 cursor-pointer hover:bg-red-100 rounded flex items-center justify-center z-10 text-red-600"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedTemplate(template);
+                                  setShowDeleteDialog(true);
+                                }}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     )}

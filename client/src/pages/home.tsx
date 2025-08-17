@@ -10,6 +10,7 @@ import SmartQuickActions from "@/components/smart-quick-actions";
 import ReportsTab from "@/components/reports-tab";
 import { AnalyticsTab } from "@/components/analytics-tab";
 import ChatTab from "@/components/chat-tab"; // Import ChatTab
+import { PWAInstallGuide } from "@/components/pwa-install-guide";
 import { login, getStoredPrivateKey, getStoredUserData, clearStoredPrivateKey, clearUserData } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import type { AuthUser } from "@/lib/auth";
@@ -91,7 +92,8 @@ export default function Home() {
               <h1 className="text-2xl font-bold text-gray-800">💰 Smart Finance</h1>
               <p className="text-sm text-gray-600">Kelola keuangan dengan mudah</p>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2">
+              <PWAInstallGuide />
               <Button
                 variant="outline"
                 size="sm"
