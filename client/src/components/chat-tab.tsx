@@ -539,5 +539,4 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       )}
     </div>
   );
-  }
 }
