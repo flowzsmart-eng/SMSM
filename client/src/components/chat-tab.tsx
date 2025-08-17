@@ -103,10 +103,19 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const [newContactWeyId, setNewContactWeyId] = useState('');
   const [newContactName, setNewContactName] = useState('');
   const [isAddContactOpen, setIsAddContactOpen] = useState(false);
+  const [lastActivity, setLastActivity] = useState(Date.now());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const isPageVisible = useVisibility();
+
+  // Update activity timestamp when user interacts
+  const updateActivity = () => {
+    setLastActivity(Date.now());
+  };
+
+  // Check if user has been inactive for more than 5 minutes
+  const isInactive = Date.now() - lastActivity > 5 * 60 * 1000;
 
   // Mock user object for demonstration purposes, replace with actual auth context
   const user = { id: userId, fullName: userName, weyId: userWeyId };
@@ -120,9 +129,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: (activeChat === 'contacts' && isPageVisible) ? 15000 : false, // Only poll when contacts tab is active and page is visible
-    staleTime: 10000, // Consider data fresh for 10 seconds
-    gcTime: 30000, // Keep in cache for 30 seconds
+    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive) ? 30000 : false, // Stop polling when inactive
+    staleTime: 20000, // Consider data fresh for 20 seconds
+    gcTime: 60000, // Keep in cache for 60 seconds
   });
 
   // Fetch private messages for selected contact with smart polling
@@ -140,9 +149,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return response.json();
     },
     enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
-    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible) ? 8000 : false, // Only poll when chat is active and page is visible
-    staleTime: 5000, // Fresh for 5 seconds
-    gcTime: 15000, // Cache for 15 seconds
+    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive) ? 15000 : false, // Stop polling when inactive
+    staleTime: 10000, // Fresh for 10 seconds
+    gcTime: 30000, // Cache for 30 seconds
   });
 
   // Fetch global messages with conditional polling
@@ -153,9 +162,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       if (!res.ok) throw new Error('Failed to fetch global messages');
       return res.json();
     },
-    refetchInterval: (activeChat === 'global' && isPageVisible) ? 10000 : false, // Only poll when global chat is active and page is visible
-    staleTime: 8000, // Consider data fresh for 8 seconds
-    gcTime: 20000, // Keep in cache for 20 seconds
+    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive) ? 20000 : false, // Stop polling when inactive
+    staleTime: 15000, // Consider data fresh for 15 seconds
+    gcTime: 45000, // Keep in cache for 45 seconds
   });
 
   // Auto scroll to bottom
@@ -176,9 +185,9 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: isPageVisible ? 30000 : false, // Check every 30 seconds only when page is visible
-    staleTime: 20000, // Consider fresh for 20 seconds
-    gcTime: 60000, // Keep in cache for 1 minute
+    refetchInterval: (isPageVisible && !isInactive) ? 60000 : false, // Stop polling when inactive
+    staleTime: 45000, // Consider fresh for 45 seconds
+    gcTime: 120000, // Keep in cache for 2 minutes
   });
 
   // Add contact mutation
@@ -287,6 +296,8 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   const handleSendMessage = (messageType: 'text' | 'ping' = 'text') => {
     if (!messageInput.trim() && messageType === 'text') return;
+    
+    updateActivity(); // Track user activity
 
     console.log('handleSendMessage called:', { messageType, messageInput, activeChat, selectedContact });
 
@@ -308,6 +319,8 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   const handleAddContact = () => {
     if (!newContactWeyId.trim() || !newContactName.trim()) return;
+    
+    updateActivity(); // Track user activity
 
     addContactMutation.mutate({
       contactWeyId: newContactWeyId.toUpperCase(),

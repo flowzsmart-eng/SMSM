@@ -20,6 +20,9 @@ Performance optimization for mobile browsers completed:
 - Implemented smart caching with staleTime and gcTime for React Query
 - Added server-side HTTP caching with appropriate max-age headers
 - Eliminated redundant 304 Not Modified requests through better cache strategy
+- Fixed quick actions bug with debouncing and visual feedback
+- Optimized chat polling: contacts 30s, messages 15s, global 20s, friend requests 60s
+- Added inactivity detection to stop polling after 5 minutes of no user interaction
 
 ## System Architecture
 
