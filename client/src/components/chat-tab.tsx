@@ -109,7 +109,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const isPageVisible = useVisibility();
-  
+
   // WebSocket connection for real-time chat
   const { isConnected: isWebSocketConnected } = useWebSocket({
     userId,
@@ -144,7 +144,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive && !isWebSocketConnected) ? 60000 : false, // Reduced polling with WebSocket
+    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive && !isWebSocketConnected) ? 10000 : false, // 10 second polling
     staleTime: 20000, // Consider data fresh for 20 seconds
     gcTime: 60000, // Keep in cache for 60 seconds
   });
@@ -164,7 +164,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return response.json();
     },
     enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
-    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive && !isWebSocketConnected) ? 30000 : false, // Reduced polling with WebSocket
+    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive && !isWebSocketConnected) ? 10000 : false, // 10 second polling
     staleTime: 10000, // Fresh for 10 seconds
     gcTime: 30000, // Cache for 30 seconds
   });
@@ -177,7 +177,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       if (!res.ok) throw new Error('Failed to fetch global messages');
       return res.json();
     },
-    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive && !isWebSocketConnected) ? 40000 : false, // Reduced polling with WebSocket
+    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive && !isWebSocketConnected) ? 10000 : false, // 10 second polling
     staleTime: 15000, // Consider data fresh for 15 seconds
     gcTime: 45000, // Keep in cache for 45 seconds
   });
@@ -311,7 +311,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   const handleSendMessage = (messageType: 'text' | 'ping' = 'text') => {
     if (!messageInput.trim() && messageType === 'text') return;
-    
+
     updateActivity(); // Track user activity
 
     console.log('handleSendMessage called:', { messageType, messageInput, activeChat, selectedContact });
@@ -334,7 +334,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
 
   const handleAddContact = () => {
     if (!newContactWeyId.trim() || !newContactName.trim()) return;
-    
+
     updateActivity(); // Track user activity
 
     addContactMutation.mutate({
