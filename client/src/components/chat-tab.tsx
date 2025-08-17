@@ -132,7 +132,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return res.json();
     },
     enabled: !!userId,
-    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive) ? 10000 : false, // 10 second polling
+    refetchInterval: (activeChat === 'contacts' && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
     staleTime: 20000, // Consider data fresh for 20 seconds
     gcTime: 60000, // Keep in cache for 60 seconds
   });
@@ -152,7 +152,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       return response.json();
     },
     enabled: !!selectedContact?.contactWeyId && activeChat === selectedContact.contactWeyId,
-    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive) ? 10000 : false, // 10 second polling
+    refetchInterval: (activeChat === selectedContact?.contactWeyId && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
     staleTime: 10000, // Fresh for 10 seconds
     gcTime: 30000, // Cache for 30 seconds
   });
@@ -165,7 +165,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
       if (!res.ok) throw new Error('Failed to fetch global messages');
       return res.json();
     },
-    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive) ? 10000 : false, // 10 second polling
+    refetchInterval: (activeChat === 'global' && isPageVisible && !isInactive) ? 500 : false, // 0.5 second polling
     staleTime: 15000, // Consider data fresh for 15 seconds
     gcTime: 45000, // Keep in cache for 45 seconds
   });
