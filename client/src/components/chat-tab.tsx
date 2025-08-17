@@ -174,7 +174,10 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   // Add contact mutation
   const addContactMutation = useMutation({
     mutationFn: async (data: { contactWeyId: string; contactName: string }) => {
-      const response = await apiRequest('POST', `/api/chat/contacts/${userId}`, data);
+      const response = await apiRequest('POST', `/api/chat/contacts/${userId}`, {
+        toWeyId: data.contactWeyId,
+        message: `Halo! Saya ${userName}, mari berteman!`
+      });
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || 'Gagal menambahkan kontak');
