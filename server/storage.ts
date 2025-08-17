@@ -421,12 +421,12 @@ export class MemoryStorage implements IStorage {
   async respondToFriendRequest(requestId: string, userId: string, response: string): Promise<FriendRequest> {
     const request = this.friendRequests.find(req => req.id === requestId);
     if (!request) {
-      throw new Error('Friend request not found');
+      throw new Error('Permintaan pertemanan tidak ditemukan');
     }
 
     // Verify that the user is authorized to respond to this request
     if (request.toUserId !== userId) {
-      throw new Error('Unauthorized to respond to this request');
+      throw new Error('Tidak memiliki akses untuk merespon permintaan ini');
     }
 
     request.status = response as 'accepted' | 'rejected';
@@ -437,7 +437,19 @@ export class MemoryStorage implements IStorage {
       const fromUser = await this.getUserById(request.fromUserId);
       const toUser = await this.getUserById(userId);
 
-      if (fromUser && toUser) {
+      if (!fromUser || !toUser) {
+        throw new Error('User tidak ditemukan');
+      }
+
+      // Check if contacts already exist (shouldn't happen, but safety check)
+      const existingRequesterContact = this.contacts.find(
+        contact => contact.userId === request.fromUserId && contact.contactWeyId === toUser.weyId
+      );
+      const existingAccepterContact = this.contacts.find(
+        contact => contact.userId === userId && contact.contactWeyId === fromUser.weyId
+      );
+
+      if (!existingRequesterContact) {
         // Add contact for requester
         const requesterContact: Contact = {
           id: nanoid(),
@@ -448,7 +460,9 @@ export class MemoryStorage implements IStorage {
           createdAt: new Date(),
         };
         this.contacts.push(requesterContact);
+      }
 
+      if (!existingAccepterContact) {
         // Add contact for accepter
         const accepterContact: Contact = {
           id: nanoid(),

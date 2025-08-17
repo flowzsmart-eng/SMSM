@@ -248,7 +248,10 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
   // Respond to friend request mutation
   const respondToFriendRequestMutation = useMutation({
     mutationFn: async (data: { requestId: string; response: 'accepted' | 'rejected' }) => {
-      const response = await apiRequest('PUT', `/api/chat/friend-requests/${data.requestId}`, { response: data.response });
+      const response = await apiRequest('PUT', `/api/chat/friend-requests/${data.requestId}`, { 
+        response: data.response,
+        userId: userId 
+      });
       if (!response.ok) {
         throw new Error(`Gagal ${data.response === 'accepted' ? 'menerima' : 'menolak'} permintaan`);
       }

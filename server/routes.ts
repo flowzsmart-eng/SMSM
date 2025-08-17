@@ -294,13 +294,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Response tidak valid" });
       }
 
+      if (!userId) {
+        return res.status(400).json({ message: "User ID diperlukan" });
+      }
+
       const request = await storage.respondToFriendRequest(requestId, userId, response);
       res.json({ 
         message: response === 'accepted' ? "Permintaan pertemanan diterima" : "Permintaan pertemanan ditolak",
         request 
       });
-    } catch (error) {
-      res.status(500).json({ message: "Gagal merespon permintaan pertemanan" });
+    } catch (error: any) {
+      console.error('Friend request response error:', error);
+      res.status(500).json({ message: error.message || "Gagal merespon permintaan pertemanan" });
     }
   });
 
