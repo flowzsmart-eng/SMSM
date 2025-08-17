@@ -263,128 +263,111 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
     });
   };
 
-  const handleAddFriend = (weyId: string, name: string, message?: string) => {
-    // This function will be used to initiate a friend request
-    // The mutation is named addContactMutation but it will be used for friend requests now
-    addContactMutation.mutate({ contactWeyId: weyId.toUpperCase(), contactName: name, message });
-  };
+  
 
-  // Chat List View
-  if (activeChat === 'contacts' && !selectedContact) {
-    return (
-      <div className="h-[600px] flex flex-col bg-white rounded-lg shadow-sm">
-        {/* Header */}
-        <div className="p-4 border-b bg-green-50">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-green-800">💬 Wey Chat</h2>
-              <p className="text-sm text-green-600">Wey ID Anda: <span className="font-mono font-bold">{userWeyId}</span></p>
-            </div>
-            <Dialog open={isAddContactOpen} onOpenChange={setIsAddContactOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="bg-green-600 hover:bg-green-700">
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Tambah Teman
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Tambah Teman / Kontak</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="weyId">Wey ID Teman</Label>
-                    <Input
-                      id="weyId"
-                      placeholder="Masukkan Wey ID teman (8 karakter)"
-                      value={newContactWeyId}
-                      onChange={(e) => setNewContactWeyId(e.target.value.toUpperCase())}
-                      maxLength={8}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="contactName">Nama Panggilan (Opsional)</Label>
-                    <Input
-                      id="contactName"
-                      placeholder="Masukkan nama panggilan untuk teman"
-                      value={newContactName}
-                      onChange={(e) => setNewContactName(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="friendRequestMessage">Pesan (Opsional)</Label>
-                    <Input
-                      id="friendRequestMessage"
-                      placeholder="Pesan untuk teman Anda"
-                      value={messageInput} // Re-using messageInput for simplicity, consider a separate state if needed
-                      onChange={(e) => setMessageInput(e.target.value)}
-                    />
-                  </div>
-                  <Button
-                    onClick={() => handleAddFriend(newContactWeyId, newContactName, messageInput)}
-                    className="w-full"
-                    disabled={addContactMutation.isPending}
-                  >
-                    {addContactMutation.isPending ? 'Mengirim...' : 'Kirim Permintaan Teman'}
-                  </Button>
+  // Main chat interface
+  return (
+    <div className="h-[600px] flex flex-col bg-white rounded-lg shadow-sm">
+      {/* Header */}
+      <div className="p-4 border-b bg-green-50">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-green-800">💬 Wey Chat</h2>
+            <p className="text-sm text-green-600">Wey ID Anda: <span className="font-mono font-bold">{userWeyId}</span></p>
+          </div>
+          <Dialog open={isAddContactOpen} onOpenChange={setIsAddContactOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="bg-green-600 hover:bg-green-700">
+                <UserPlus className="h-4 w-4 mr-2" />
+                Tambah Teman
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Tambah Teman / Kontak</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="weyId">Wey ID Teman</Label>
+                  <Input
+                    id="weyId"
+                    placeholder="Masukkan Wey ID teman (8 karakter)"
+                    value={newContactWeyId}
+                    onChange={(e) => setNewContactWeyId(e.target.value.toUpperCase())}
+                    maxLength={8}
+                    className="font-mono"
+                  />
                 </div>
-              </DialogContent>
-            </Dialog>
+                <div>
+                  <Label htmlFor="contactName">Nama Panggilan (Opsional)</Label>
+                  <Input
+                    id="contactName"
+                    placeholder="Masukkan nama panggilan untuk teman"
+                    value={newContactName}
+                    onChange={(e) => setNewContactName(e.target.value)}
+                  />
+                </div>
+                <Button
+                  onClick={handleAddContact}
+                  className="w-full"
+                  disabled={addContactMutation.isPending}
+                >
+                  {addContactMutation.isPending ? 'Mengirim...' : 'Kirim Permintaan Teman'}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* Friend Requests */}
+      {friendRequests.length > 0 && (
+        <div className="p-4 border-b bg-yellow-50">
+          <h3 className="font-semibold text-yellow-800 mb-2">Permintaan Pertemanan</h3>
+          <div className="space-y-2">
+            {friendRequests.map((request) => (
+              <div key={request.id} className="bg-white p-3 rounded-lg border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium">{request.fromUser.fullName}</p>
+                    <p className="text-sm text-gray-600">@{request.fromUser.weyId}</p>
+                    {request.message && (
+                      <p className="text-sm text-gray-500 mt-1">"{request.message}"</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => respondToFriendRequestMutation.mutate({
+                        requestId: request.id,
+                        response: 'accepted'
+                      })}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      Terima
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => respondToFriendRequestMutation.mutate({
+                        requestId: request.id,
+                        response: 'rejected'
+                      })}
+                    >
+                      Tolak
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
+      )}
 
-        {/* Friend Requests */}
-        {friendRequests.length > 0 && (
-          <div className="p-4 border-b bg-yellow-50">
-            <h3 className="font-semibold text-yellow-800 mb-2">Permintaan Pertemanan</h3>
-            <div className="space-y-2">
-              {friendRequests.map((request) => (
-                <div key={request.id} className="bg-white p-3 rounded-lg border">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{request.fromUser.fullName}</p>
-                      <p className="text-sm text-gray-600">@{request.fromUser.weyId}</p>
-                      {request.message && (
-                        <p className="text-sm text-gray-500 mt-1">"{request.message}"</p>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => respondToFriendRequestMutation.mutate({
-                          requestId: request.id,
-                          response: 'accepted'
-                        })}
-                        className="bg-green-600 hover:bg-green-700"
-                      >
-                        Terima
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => respondToFriendRequestMutation.mutate({
-                          requestId: request.id,
-                          response: 'rejected'
-                        })}
-                      >
-                        Tolak
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Tabs */}
-        <Tabs value={activeChat} onValueChange={(value) => {
-          setActiveChat(value);
-          if (value === 'contacts') {
-            setSelectedContact(null); // Deselect contact when going back to contacts list
-          }
-        }} className="flex-1 flex flex-col">
+      {/* Main Content */}
+      {!selectedContact ? (
+        // Tabs for navigation
+        <Tabs value={activeChat} onValueChange={setActiveChat} className="flex-1 flex flex-col">
           <TabsList className="grid w-full grid-cols-2 mx-4 mt-4">
             <TabsTrigger value="contacts" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
@@ -409,10 +392,7 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
                   {contacts.map((contact) => (
                     <div
                       key={contact.id}
-                      onClick={() => {
-                        setSelectedContact(contact);
-                        setActiveChat(contact.id); // Set activeChat to the contact's ID to show the private chat
-                      }}
+                      onClick={() => setSelectedContact(contact)}
                       className="flex items-center p-3 rounded-lg hover:bg-gray-50 cursor-pointer border"
                     >
                       <Avatar className="h-12 w-12 mr-3 bg-green-100">
@@ -444,145 +424,120 @@ export default function ChatTab({ userId, userWeyId, userName }: ChatTabProps) {
             )}
           </TabsContent>
 
-          <TabsContent value="global" className="flex-1 p-4">
-            {/* Global Chat Content - This part will be handled by the global chat view below */}
+          <TabsContent value="global" className="flex-1 flex flex-col">
+            {/* Global Chat Messages */}
+            <ScrollArea className="flex-1 p-4">
+              <div className="space-y-3">
+                {globalMessages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex ${message.user?.id === userId ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`max-w-[80%] p-3 rounded-lg ${
+                        message.user?.id === userId
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-100 text-gray-900'
+                      }`}
+                    >
+                      {message.user?.id !== userId && (
+                        <div className="text-xs font-semibold mb-1 opacity-75">
+                          {message.user?.fullName} ({message.user?.weyId})
+                        </div>
+                      )}
+                      <div className="text-sm">{message.content}</div>
+                      <div className="text-xs opacity-75 mt-1">{formatTime(message.createdAt)}</div>
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+            </ScrollArea>
+
+            {/* Global Chat Input */}
+            <div className="p-4 border-t bg-gray-50">
+              <div className="flex items-center space-x-2">
+                <Input
+                  placeholder="Ketik pesan..."
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                  className="flex-1"
+                />
+                <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
+                  <Zap className="h-4 w-4" />
+                </Button>
+                <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
-      </div>
-    );
-  }
-
-  // Global Chat View
-  if (activeChat === 'global') {
-    return (
-      <div className="h-[600px] flex flex-col bg-white rounded-lg shadow-sm">
-        {/* Header */}
-        <div className="p-4 border-b bg-blue-50 flex items-center">
-          <Button variant="ghost" size="sm" onClick={() => { setActiveChat('contacts'); setSelectedContact(null); }} className="mr-3">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h2 className="text-lg font-bold text-blue-800">🌍 Global Chat</h2>
-            <p className="text-sm text-blue-600">Chat dengan semua pengguna</p>
+      ) : (
+        // Private Chat View
+        <>
+          {/* Private Chat Header */}
+          <div className="p-4 border-b bg-green-50 flex items-center">
+            <Button variant="ghost" size="sm" onClick={() => setSelectedContact(null)} className="mr-3">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <Avatar className="h-10 w-10 mr-3 bg-green-100">
+              <AvatarFallback className="text-green-700 font-semibold">
+                {selectedContact.contactName.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <h2 className="text-lg font-bold text-green-800">{selectedContact.contactName}</h2>
+              <p className="text-sm text-green-600 font-mono">{selectedContact.contactWeyId}</p>
+            </div>
           </div>
-        </div>
 
-        {/* Messages */}
-        <ScrollArea className="flex-1 p-4">
-          <div className="space-y-3">
-            {globalMessages.map((message) => (
-              <div
-                key={message.id}
-                className={`flex ${message.user?.id === userId ? 'justify-end' : 'justify-start'}`}
-              >
+          {/* Private Messages */}
+          <ScrollArea className="flex-1 p-4">
+            <div className="space-y-3">
+              {privateMessages.map((message) => (
                 <div
-                  className={`max-w-[80%] p-3 rounded-lg ${
-                    message.user?.id === userId
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-900'
-                  }`}
+                  key={message.id}
+                  className={`flex ${message.isFromCurrentUser ? 'justify-end' : 'justify-start'}`}
                 >
-                  {message.user?.id !== userId && (
-                    <div className="text-xs font-semibold mb-1 opacity-75">
-                      {message.user?.fullName} ({message.user?.weyId})
-                    </div>
-                  )}
-                  <div className="text-sm">{message.content}</div>
-                  <div className="text-xs opacity-75 mt-1">{formatTime(message.createdAt)}</div>
+                  <div
+                    className={`max-w-[80%] p-3 rounded-lg ${
+                      message.isFromCurrentUser
+                        ? 'bg-green-600 text-white'
+                        : 'bg-gray-100 text-gray-900'
+                    }`}
+                  >
+                    <div className="text-sm">{message.content}</div>
+                    <div className="text-xs opacity-75 mt-1">{formatTime(message.createdAt)}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-        </ScrollArea>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
+          </ScrollArea>
 
-        {/* Input */}
-        <div className="p-4 border-t bg-gray-50">
-          <div className="flex items-center space-x-2">
-            <Input
-              placeholder="Ketik pesan..."
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-              className="flex-1"
-            />
-            <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
-              <Zap className="h-4 w-4" />
-            </Button>
-            <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
+          {/* Private Chat Input */}
+          <div className="p-4 border-t bg-gray-50">
+            <div className="flex items-center space-x-2">
+              <Input
+                placeholder="Ketik pesan..."
+                value={messageInput}
+                onChange={(e) => setMessageInput(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                className="flex-1"
+              />
+              <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
+                <Zap className="h-4 w-4" />
+              </Button>
+              <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
-        </div>
-      </div>
-    );
+        </>
+      )}
+    </div>
+  );
   }
-
-  // Private Chat View
-  if (selectedContact) {
-    return (
-      <div className="h-[600px] flex flex-col bg-white rounded-lg shadow-sm">
-        {/* Header */}
-        <div className="p-4 border-b bg-green-50 flex items-center">
-          <Button variant="ghost" size="sm" onClick={() => { setSelectedContact(null); setActiveChat('contacts'); }} className="mr-3">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <Avatar className="h-10 w-10 mr-3 bg-green-100">
-            <AvatarFallback className="text-green-700 font-semibold">
-              {selectedContact.contactName.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h2 className="text-lg font-bold text-green-800">{selectedContact.contactName}</h2>
-            <p className="text-sm text-green-600 font-mono">{selectedContact.contactWeyId}</p>
-          </div>
-        </div>
-
-        {/* Messages */}
-        <ScrollArea className="flex-1 p-4">
-          <div className="space-y-3">
-            {privateMessages.map((message) => (
-              <div
-                key={message.id}
-                className={`flex ${message.isFromCurrentUser ? 'justify-end' : 'justify-start'}`}
-              >
-                <div
-                  className={`max-w-[80%] p-3 rounded-lg ${
-                    message.isFromCurrentUser
-                      ? 'bg-green-600 text-white'
-                      : 'bg-gray-100 text-gray-900'
-                  }`}
-                >
-                  <div className="text-sm">{message.content}</div>
-                  <div className="text-xs opacity-75 mt-1">{formatTime(message.createdAt)}</div>
-                </div>
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-        </ScrollArea>
-
-        {/* Input */}
-        <div className="p-4 border-t bg-gray-50">
-          <div className="flex items-center space-x-2">
-            <Input
-              placeholder="Ketik pesan..."
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-              className="flex-1"
-            />
-            <Button onClick={() => handleSendMessage('ping')} variant="outline" size="sm">
-              <Zap className="h-4 w-4" />
-            </Button>
-            <Button onClick={() => handleSendMessage()} size="sm" disabled={!messageInput.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
 }
